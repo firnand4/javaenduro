@@ -53,7 +53,7 @@ class HomeController extends Controller
         $roadbookByCategory = $this->buildRoadbook($schedule, $eventPosters);
 
         $contacts = [
-            ['label' => 'WhatsApp', 'sub' => '+62 81333413109', 'href' => 'https://wa.me/6281333413109'],
+            ['label' => 'WhatsApp', 'sub' => '+62 81559998144', 'href' => 'https://wa.me/6281559998144'],
             ['label' => 'Instagram', 'sub' => '@javaenduro', 'href' => 'https://instagram.com/javaenduro'],
             ['label' => 'TikTok', 'sub' => '@javaenduro', 'href' => 'https://tiktok.com/@javaenduro'],
             ['label' => 'YouTube', 'sub' => '@javaenduro', 'href' => 'https://www.youtube.com/@javaenduro'],
