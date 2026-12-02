@@ -40,7 +40,7 @@
         <div class="wrap">
             <div class="hero-grid">
                 <div>
-                    <h1>TRABAS<br><span class="accent-line">CHILL BROTHERHOOD</span></h1>
+                    <h1>TRABAS<br><span class="accent-line">CHILL ADVENTURE</span></h1>
                     <div class="hero-actions">
                         <a class="btn btn-solid" href="#jadwal">Lihat Jadwal Trabas</a>
                         <a class="btn btn-outline" href="{{ route('contributor.dashboard') }}">Jadi Kontributor</a>
