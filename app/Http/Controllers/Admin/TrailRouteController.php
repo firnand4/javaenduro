@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\TrailRoute;
+use App\Support\ImageUpload;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -77,7 +78,7 @@ class TrailRouteController extends Controller
             'elevation' => ['required', 'string', 'max:50'],
             'description' => ['required', 'string'],
             'sort_order' => ['nullable', 'integer'],
-            'map_image' => ['nullable', 'image', 'max:4096'],
+            'map_image' => array_merge(['nullable'], ImageUpload::validationRules(12288)),
             'remove_map_image' => ['nullable', 'boolean'],
             'teaser_video_source' => ['nullable', 'in:upload,youtube,none'],
             'teaser_video' => ['nullable', 'file', 'mimes:mp4,webm,mov', 'max:40960'],
@@ -104,7 +105,7 @@ class TrailRouteController extends Controller
             if ($route?->map_image_path) {
                 Storage::disk('public')->delete($route->map_image_path);
             }
-            $data['map_image_path'] = $request->file('map_image')->store('routes/maps', 'public');
+            $data['map_image_path'] = ImageUpload::store($request->file('map_image'), 'routes/maps');
         } elseif ($request->boolean('remove_map_image') && $route?->map_image_path) {
             Storage::disk('public')->delete($route->map_image_path);
             $data['map_image_path'] = null;

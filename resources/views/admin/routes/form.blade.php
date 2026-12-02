@@ -65,8 +65,8 @@
                     <input type="checkbox" name="remove_map_image" value="1" style="width:auto;"> Hapus gambar peta ini
                 </label>
             @endif
-            <input type="file" id="map_image" name="map_image" accept="image/*">
-            <span class="hint">JPG/PNG/WebP, maks 4MB. Tampil di halaman detail rute.</span>
+            <input type="file" id="map_image" name="map_image" accept="image/*,.heic,.heif">
+            <span class="hint">JPG/PNG/WebP/HEIC, maks 12MB. Format HEIC otomatis dikonversi ke JPG. Tampil di halaman detail rute.</span>
             @error('map_image') <span class="field-error">{{ $message }}</span> @enderror
         </div>
 
@@ -130,7 +130,7 @@
         <div class="admin-topbar" style="margin-top:2.5rem;">
             <div>
                 <h1 style="font-size:1.5rem;">Galeri Foto</h1>
-                <p>Foto tambahan yang tampil di halaman detail rute ini.</p>
+                <p>Foto pertama otomatis menjadi <strong>Foto Utama (Cover)</strong> rute, sedangkan foto lainnya menjadi <strong>Foto Secondary</strong> di galeri &amp; detail rute.</p>
             </div>
         </div>
 
@@ -138,31 +138,192 @@
             @csrf
             <div class="admin-field">
                 <label for="photos">Tambah Foto</label>
-                <input type="file" id="photos" name="photos[]" accept="image/*" multiple required>
-                <span class="hint">Bisa pilih beberapa foto sekaligus. JPG/PNG/WebP, maks 4MB per foto.</span>
+                <input type="file" id="photos" name="photos[]" accept="image/*,.heic,.heif" multiple required>
+                <span class="hint">Bisa pilih beberapa foto sekaligus. Mendukung JPG, PNG, WebP, dan HEIC/HEIF (iPhone — otomatis dikonversi ke JPG), maks 12MB per foto.</span>
                 @error('photos') <span class="field-error">{{ $message }}</span> @enderror
                 @error('photos.*') <span class="field-error">{{ $message }}</span> @enderror
             </div>
             <div class="admin-form-actions">
-                <button type="submit" class="btn btn-outline btn-sm" style="cursor:pointer;">Unggah Foto</button>
+                <button type="submit" class="btn btn-solid btn-sm" style="cursor:pointer;">Unggah Foto</button>
             </div>
         </form>
 
         @if ($route->photos->isEmpty())
             <p style="color:var(--ink-faint); font-size:0.9rem;">Belum ada foto galeri.</p>
         @else
-            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(120px,1fr)); gap:0.8rem;">
+            <div class="photo-sort-bar">
+                <span>Geser kartu foto untuk mengatur urutan <strong>Foto Utama</strong> &amp; <strong>Secondary</strong> (tersimpan otomatis).</span>
+                <span class="photo-sort-status" id="photo-sort-status">Urutan aktif</span>
+            </div>
+
+            <div class="photo-sort-grid"
+                 id="route-photo-grid"
+                 data-reorder-url="{{ route('admin.routes.photos.reorder', $route) }}"
+                 data-csrf="{{ csrf_token() }}">
                 @foreach ($route->photos as $photo)
-                    <div style="position:relative;">
-                        <img src="{{ $photo->image_url }}" alt="" style="width:100%; aspect-ratio:1; object-fit:cover; border:1px solid var(--line);">
-                        <form method="POST" action="{{ route('admin.routes.photos.destroy', [$route, $photo]) }}" onsubmit="return confirm('Hapus foto ini?');" style="position:absolute; top:0.4rem; right:0.4rem;">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-danger btn-sm" style="cursor:pointer; padding:0.3rem 0.5rem;">✕</button>
-                        </form>
+                    <div class="photo-sort-card js-photo-card {{ $loop->first ? 'is-primary' : '' }}"
+                         draggable="true"
+                         data-photo-id="{{ $photo->id }}">
+                        <div class="photo-sort-thumb">
+                            <span class="photo-role-badge js-photo-badge">
+                                {{ $loop->first ? '★ Foto Utama' : 'Secondary #' . $loop->iteration }}
+                            </span>
+                            <img src="{{ $photo->image_url }}" alt="Foto rute {{ $route->name }}" loading="lazy">
+                            <form method="POST" action="{{ route('admin.routes.photos.destroy', [$route, $photo]) }}" onsubmit="return confirm('Hapus foto ini?');" class="photo-delete-form">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="photo-delete-btn" title="Hapus foto" aria-label="Hapus foto">✕</button>
+                            </form>
+                        </div>
+                        <div class="photo-sort-controls">
+                            <span class="photo-drag-hint" title="Tahan &amp; geser kartu">⋮⋮ Geser</span>
+                            <div class="photo-move-btns">
+                                <button type="button" class="photo-mini-btn photo-make-primary js-make-primary" title="Jadikan Foto Utama">★ Utama</button>
+                                <button type="button" class="photo-mini-btn js-move-left" title="Geser ke kiri" aria-label="Geser ke kiri">←</button>
+                                <button type="button" class="photo-mini-btn js-move-right" title="Geser ke kanan" aria-label="Geser ke kanan">→</button>
+                            </div>
+                        </div>
                     </div>
                 @endforeach
             </div>
+
+            <script>
+                (function () {
+                    var grid = document.getElementById('route-photo-grid');
+                    var statusEl = document.getElementById('photo-sort-status');
+                    if (!grid) return;
+
+                    var reorderUrl = grid.dataset.reorderUrl;
+                    var csrfToken = grid.dataset.csrf;
+                    var draggedCard = null;
+
+                    function setStatus(text, cls) {
+                        if (!statusEl) return;
+                        statusEl.textContent = text;
+                        statusEl.className = 'photo-sort-status' + (cls ? ' ' + cls : '');
+                    }
+
+                    function refreshBadges() {
+                        var cards = Array.prototype.slice.call(grid.querySelectorAll('.js-photo-card'));
+                        cards.forEach(function (card, idx) {
+                            var isFirst = idx === 0;
+                            card.classList.toggle('is-primary', isFirst);
+                            var badge = card.querySelector('.js-photo-badge');
+                            if (badge) {
+                                badge.textContent = isFirst ? '★ Foto Utama' : 'Secondary #' + (idx + 1);
+                            }
+                            var leftBtn = card.querySelector('.js-move-left');
+                            var rightBtn = card.querySelector('.js-move-right');
+                            if (leftBtn) leftBtn.disabled = idx === 0;
+                            if (rightBtn) rightBtn.disabled = idx === cards.length - 1;
+                        });
+                    }
+
+                    function persistOrder() {
+                        var order = Array.prototype.slice.call(grid.querySelectorAll('.js-photo-card'))
+                            .map(function (card) { return parseInt(card.dataset.photoId, 10); });
+
+                        setStatus('Menyimpan urutan...', 'is-saving');
+
+                        fetch(reorderUrl, {
+                            method: 'PATCH',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrfToken
+                            },
+                            body: JSON.stringify({ order: order })
+                        })
+                        .then(function (res) {
+                            if (!res.ok) throw new Error('HTTP ' + res.status);
+                            return res.json();
+                        })
+                        .then(function () {
+                            setStatus('Urutan tersimpan ✓', 'is-saved');
+                        })
+                        .catch(function () {
+                            setStatus('Gagal menyimpan urutan', 'is-error');
+                        });
+                    }
+
+                    grid.addEventListener('dragstart', function (e) {
+                        var card = e.target.closest('.js-photo-card');
+                        if (!card) return;
+                        draggedCard = card;
+                        card.classList.add('is-dragging');
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', card.dataset.photoId);
+                    });
+
+                    grid.addEventListener('dragend', function () {
+                        if (draggedCard) draggedCard.classList.remove('is-dragging');
+                        draggedCard = null;
+                        grid.querySelectorAll('.is-drag-over').forEach(function (el) {
+                            el.classList.remove('is-drag-over');
+                        });
+                    });
+
+                    grid.addEventListener('dragover', function (e) {
+                        e.preventDefault();
+                        if (!draggedCard) return;
+                        var targetCard = e.target.closest('.js-photo-card');
+                        if (!targetCard || targetCard === draggedCard) return;
+
+                        grid.querySelectorAll('.is-drag-over').forEach(function (el) {
+                            if (el !== targetCard) el.classList.remove('is-drag-over');
+                        });
+                        targetCard.classList.add('is-drag-over');
+                    });
+
+                    grid.addEventListener('drop', function (e) {
+                        e.preventDefault();
+                        if (!draggedCard) return;
+                        var targetCard = e.target.closest('.js-photo-card');
+                        if (!targetCard || targetCard === draggedCard) return;
+
+                        var cards = Array.prototype.slice.call(grid.querySelectorAll('.js-photo-card'));
+                        var draggedIdx = cards.indexOf(draggedCard);
+                        var targetIdx = cards.indexOf(targetCard);
+
+                        if (draggedIdx < targetIdx) {
+                            grid.insertBefore(draggedCard, targetCard.nextSibling);
+                        } else {
+                            grid.insertBefore(draggedCard, targetCard);
+                        }
+
+                        targetCard.classList.remove('is-drag-over');
+                        refreshBadges();
+                        persistOrder();
+                    });
+
+                    grid.addEventListener('click', function (e) {
+                        var card = e.target.closest('.js-photo-card');
+                        if (!card) return;
+
+                        if (e.target.closest('.js-make-primary')) {
+                            if (card.previousElementSibling) {
+                                grid.insertBefore(card, grid.firstElementChild);
+                                refreshBadges();
+                                persistOrder();
+                            }
+                        } else if (e.target.closest('.js-move-left')) {
+                            if (card.previousElementSibling) {
+                                grid.insertBefore(card, card.previousElementSibling);
+                                refreshBadges();
+                                persistOrder();
+                            }
+                        } else if (e.target.closest('.js-move-right')) {
+                            if (card.nextElementSibling) {
+                                grid.insertBefore(card.nextElementSibling, card);
+                                refreshBadges();
+                                persistOrder();
+                            }
+                        }
+                    });
+
+                    refreshBadges();
+                })();
+            </script>
         @endif
     @endif
 @endsection
