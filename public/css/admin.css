@@ -446,7 +446,21 @@
 }
 .photo-make-primary{
   background: var(--surface-tint);
-  border-color: #FED7AA;
+  border-color: var(--accent-border);
   color: var(--accent);
 }
 .photo-sort-card.is-primary .photo-make-primary{ display: none; }
+
+:root[data-theme="dark"] .admin-alert{
+  color: #BBF7D0;
+  border-color: rgba(74, 222, 128, 0.35);
+}
+:root[data-theme="dark"] .admin-alert.error{
+  color: #FECACA;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+:root[data-theme="dark"] .status-badge.pending{ border-color: rgba(251, 191, 36, 0.35); }
+:root[data-theme="dark"] .status-badge.approved{ border-color: rgba(74, 222, 128, 0.35); }
+:root[data-theme="dark"] .status-badge.rejected{ border-color: rgba(248, 113, 113, 0.35); }
+:root[data-theme="dark"] .btn-danger{ border-color: rgba(248, 113, 113, 0.35); }
+:root[data-theme="dark"] .photo-delete-btn{ background: rgba(220, 38, 38, 0.85); color: #FFFFFF; }
