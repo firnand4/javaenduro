@@ -69,10 +69,13 @@ class HomeController extends Controller
         $nextEvent = $schedule->firstWhere('event_date', '>=', today())
             ?? $schedule->first();
 
-        // Dikelompokkan per kategori untuk section "Jadwal Event Trabas" — tiap grup sudah
-        // terurut tanggal terdekat lebih dulu karena query di bawah order by event_date.
+        // Semua poster tervalidasi (approved): dipisah menjadi Upcoming (tanggal >= hari ini,
+        // urut tanggal terdekat dulu) dan Poster Archived (sudah melewati tanggal, urut terbaru dulu).
         $eventPosters = EventPoster::approved()->orderBy('event_date')->get();
-        $eventPostersByCategory = $eventPosters->groupBy('category');
+        $upcomingEventPosters = $eventPosters->filter(fn (EventPoster $poster) => $poster->is_upcoming)->values();
+        $archivedEventPosters = $eventPosters->reject(fn (EventPoster $poster) => $poster->is_upcoming)->sortByDesc('event_date')->values();
+        $eventPostersByCategory = $upcomingEventPosters->groupBy('category');
+        $displayEventPosters = $upcomingEventPosters->concat($archivedEventPosters)->values();
 
         $roadbookByCategory = $this->buildRoadbook($schedule, $eventPosters);
 
@@ -87,7 +90,7 @@ class HomeController extends Controller
         $whatsappUrl = 'https://wa.me/6281559998144';
 
         return view('welcome', compact(
-            'menu', 'stats', 'hero', 'about', 'nextEvent', 'routes', 'roadbookByCategory', 'galleryRoutes', 'galleryPhotos', 'eventPosters', 'eventPostersByCategory', 'contacts', 'whatsappUrl'
+            'menu', 'stats', 'hero', 'about', 'nextEvent', 'routes', 'roadbookByCategory', 'galleryRoutes', 'galleryPhotos', 'eventPosters', 'upcomingEventPosters', 'archivedEventPosters', 'displayEventPosters', 'eventPostersByCategory', 'contacts', 'whatsappUrl'
         ));
     }
 
