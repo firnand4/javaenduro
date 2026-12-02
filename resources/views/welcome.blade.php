@@ -10,6 +10,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('je_theme') === 'dark') {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
 </head>
 <body>
 
@@ -19,16 +28,28 @@
         <input type="checkbox" id="nav-toggle" class="nav-toggle">
         <ul class="menu">
             @foreach ($menu as $item)
-                <li><a href="#{{ $item['id'] }}" class="js-nav-link">{{ $item['label'] }}</a></li>
+                <li><a href="#{{ $item['id'] }}" class="js-nav-link" data-i18n="nav.{{ $item['id'] }}">{{ $item['label'] }}</a></li>
             @endforeach
             <li class="menu-mobile-cta">
-                <a class="btn btn-solid" style="width:100%;" href="{{ route('contributor.dashboard') }}">Upload Poster Event</a>
+                <a class="btn btn-solid" style="width:100%;" href="{{ route('contributor.dashboard') }}" data-i18n="nav.uploadFull">Upload Poster Event</a>
             </li>
         </ul>
         <div class="nav-actions">
+            <div class="nav-utils">
+                <button type="button" class="lang-toggle" id="lang-toggle" aria-label="Ganti bahasa Indonesia atau Inggris" title="Switch Language (ID / EN)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                    <span class="lang-opt is-active" data-lang-opt="id">ID</span>
+                    <span class="lang-pill-sep">/</span>
+                    <span class="lang-opt" data-lang-opt="en">EN</span>
+                </button>
+                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Ganti Dark Mode / Light Mode" title="Dark / Light Mode">
+                    <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                    <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                </button>
+            </div>
             <a class="nav-cta" href="{{ route('contributor.dashboard') }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                Upload Poster
+                <span data-i18n="nav.upload">Upload Poster</span>
             </a>
         </div>
         <label class="hamburger" for="nav-toggle" aria-label="Buka menu"><span></span></label>
@@ -48,33 +69,33 @@
         <div class="wrap">
             <div class="hero-grid">
                 <div>
-                    <span class="eyebrow eyebrow-dark">Info Jadwal Trabas &amp; Open Trip Adventure</span>
+                    <span class="eyebrow eyebrow-dark" data-i18n="hero.eyebrow">Info Jadwal Trabas &amp; Open Trip Adventure</span>
                     <h1>TRABAS<br><span class="accent-line">CHILL ADVENTURE</span></h1>
-                    <p class="hero-sub">
+                    <p class="hero-sub" data-i18n-html="hero.sub">
                         Pusat informasi <strong>jadwal event trabas</strong> dan <strong>jadwal open trip trabas adventure</strong> JavaEnduro di Malang &amp; lereng Semeru. Cek tanggal, lokasi, poster event, dan pilihan rute dalam satu halaman yang mudah dipahami.
                     </p>
                     <div class="hero-actions">
                         <a class="btn btn-solid" href="#jadwal">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                            Lihat Jadwal Open Trip
+                            <span data-i18n="hero.ctaSchedule">Lihat Jadwal Open Trip</span>
                         </a>
                         <a class="btn btn-ghost-light" href="#event-trabas">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                            Poster Event Trabas
+                            <span data-i18n="hero.ctaPosters">Poster Event Trabas</span>
                         </a>
                     </div>
                     <div class="hero-highlights">
                         <span class="hero-highlight-item">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                            Jadwal terupdate &amp; tervalidasi
+                            <span data-i18n="hero.hl1">Jadwal terupdate &amp; tervalidasi</span>
                         </span>
                         <span class="hero-highlight-item">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                            Open trip pemula hingga ekstrem
+                            <span data-i18n="hero.hl2">Open trip pemula hingga ekstrem</span>
                         </span>
                         <span class="hero-highlight-item">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                            Upload poster event gratis
+                            <span data-i18n="hero.hl3">Upload poster event gratis</span>
                         </span>
                     </div>
                 </div>
@@ -84,7 +105,7 @@
                         <div class="hero-card-top">
                             <span class="hero-card-tag">
                                 <span class="hero-card-dot"></span>
-                                {{ $nextEvent->is_upcoming ? 'Jadwal Terdekat' : 'Agenda Terbaru' }}
+                                <span data-i18n="{{ $nextEvent->is_upcoming ? 'hero.nextEvent' : 'hero.latestEvent' }}">{{ $nextEvent->is_upcoming ? 'Jadwal Terdekat' : 'Agenda Terbaru' }}</span>
                             </span>
                             <span class="cat-pill opentrip">{{ $nextEvent->category }}</span>
                         </div>
@@ -93,23 +114,23 @@
                             <li>
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                                 <div>
-                                    <span class="meta-lbl">Tanggal Pelaksanaan</span>
+                                    <span class="meta-lbl" data-i18n="hero.dateLbl">Tanggal Pelaksanaan</span>
                                     <strong class="tabular">{{ $nextEvent->full_date_label }}</strong>
                                 </div>
                             </li>
                             <li>
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                                 <div>
-                                    <span class="meta-lbl">Titik Kumpul / Lokasi</span>
+                                    <span class="meta-lbl" data-i18n="hero.locLbl">Titik Kumpul / Lokasi</span>
                                     <strong>{{ $nextEvent->location }}</strong>
                                 </div>
                             </li>
                         </ul>
                         <div class="hero-card-footer">
-                            <a class="btn btn-wa btn-sm" href="{{ $whatsappUrl }}?text={{ urlencode('Halo JavaEnduro, saya ingin tanya info jadwal: ' . $nextEvent->name) }}" target="_blank" rel="noopener">
+                            <a class="btn btn-wa btn-sm" href="{{ $whatsappUrl }}?text={{ urlencode('Halo JavaEnduro, saya ingin tanya info jadwal: ' . $nextEvent->name) }}" target="_blank" rel="noopener" data-i18n="hero.askWa">
                                 Tanya via WhatsApp
                             </a>
-                            <a class="btn btn-outline btn-sm" href="#jadwal">Semua Jadwal</a>
+                            <a class="btn btn-outline btn-sm" href="#jadwal" data-i18n="hero.allSchedules">Semua Jadwal</a>
                         </div>
                     </div>
                 @endif
@@ -119,7 +140,7 @@
                 @foreach ($stats as $stat)
                     <div class="stat">
                         <span class="num tabular">{{ $stat['num'] }}</span>
-                        <span class="lbl">{{ $stat['label'] }}</span>
+                        <span class="lbl" data-i18n-text>{{ $stat['label'] }}</span>
                     </div>
                 @endforeach
             </div>
@@ -135,8 +156,8 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                     </div>
                     <div>
-                        <h3>1. Cek Jadwal Open Trip</h3>
-                        <p>Lihat tanggal open trip JavaEnduro, trabas baksos, dan race adventure terdekat.</p>
+                        <h3 data-i18n="guide.1.title">1. Cek Jadwal Open Trip</h3>
+                        <p data-i18n="guide.1.desc">Lihat tanggal open trip JavaEnduro, trabas baksos, dan race adventure terdekat.</p>
                     </div>
                 </a>
                 <a href="#event-trabas" class="guide-item">
@@ -144,8 +165,8 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                     </div>
                     <div>
-                        <h3>2. Cari Poster Event Trabas</h3>
-                        <p>Filter berdasarkan kategori atau cari nama kota untuk lihat detail poster event.</p>
+                        <h3 data-i18n="guide.2.title">2. Cari Poster Event Trabas</h3>
+                        <p data-i18n="guide.2.desc">Filter berdasarkan kategori atau cari nama kota untuk lihat detail poster event.</p>
                     </div>
                 </a>
                 <a href="#rute" class="guide-item">
@@ -153,8 +174,8 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
                     </div>
                     <div>
-                        <h3>3. Pilih Rute Adventure</h3>
-                        <p>Bandingkan tingkat kesulitan, jarak, dan elevasi jalur sebelum gabung open trip.</p>
+                        <h3 data-i18n="guide.3.title">3. Pilih Rute Adventure</h3>
+                        <p data-i18n="guide.3.desc">Bandingkan tingkat kesulitan, jarak, dan elevasi jalur sebelum gabung open trip.</p>
                     </div>
                 </a>
             </div>
@@ -166,11 +187,11 @@
         <div class="wrap">
             <div class="section-head-row">
                 <div class="section-head">
-                    <span class="eyebrow">Jadwal Terdekat</span>
-                    <h2>Jadwal Open Trip &amp; Event Trabas</h2>
-                    <p>Pilih kategori di bawah untuk melihat 5 jadwal terdekat yang akan datang secara cepat dan ringkas.</p>
+                    <span class="eyebrow" data-i18n="schedule.eyebrow">Jadwal Terdekat</span>
+                    <h2 data-i18n="schedule.title">Jadwal Open Trip &amp; Event Trabas</h2>
+                    <p data-i18n="schedule.desc">Pilih kategori di bawah untuk melihat 5 jadwal terdekat yang akan datang secara cepat dan ringkas.</p>
                 </div>
-                <a href="{{ $whatsappUrl }}?text={{ urlencode('Halo JavaEnduro, saya mau tanya jadwal Open Trip Trabas terbaru.') }}" target="_blank" rel="noopener" class="btn btn-wa btn-sm">
+                <a href="{{ $whatsappUrl }}?text={{ urlencode('Halo JavaEnduro, saya mau tanya jadwal Open Trip Trabas terbaru.') }}" target="_blank" rel="noopener" class="btn btn-wa btn-sm" data-i18n="schedule.bookWa">
                     Booking Open Trip (WA)
                 </a>
             </div>
@@ -207,9 +228,9 @@
                 @endphp
                 <div class="schedule-panel js-schedule-panel {{ $loop->first ? 'is-active' : '' }}" data-panel="{{ $tabKey }}" role="tabpanel">
                     <div class="schedule-panel-desc">
-                        <span>{{ \App\Models\ScheduleEvent::CATEGORY_DESCRIPTIONS[$category] }}</span>
+                        <span data-i18n-text>{{ \App\Models\ScheduleEvent::CATEGORY_DESCRIPTIONS[$category] }}</span>
                         @if ($group['isPosterCategory'])
-                            <a href="#event-trabas" class="btn btn-outline btn-sm js-jump-poster-filter" data-filter="{{ $category }}">
+                            <a href="#event-trabas" class="btn btn-outline btn-sm js-jump-poster-filter" data-filter="{{ $category }}" data-i18n="schedule.seeAllPosters">
                                 Lihat Semua Poster →
                             </a>
                         @endif
@@ -220,15 +241,15 @@
                             <div class="empty-state-icon">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                             </div>
-                            <h3>Belum ada jadwal mendatang di kategori ini</h3>
-                            <p>Jadwal baru akan segera diperbarui. Kamu bisa cek daftar poster event di bawah atau hubungi admin untuk request jadwal open trip.</p>
+                            <h3 data-i18n="schedule.emptyTitle">Belum ada jadwal mendatang di kategori ini</h3>
+                            <p data-i18n="schedule.emptyDesc">Jadwal baru akan segera diperbarui. Kamu bisa cek daftar poster event di bawah atau hubungi admin untuk request jadwal open trip.</p>
                             <div class="empty-state-actions">
                                 @if ($group['isPosterCategory'])
-                                    <a href="#event-trabas" class="btn btn-solid btn-sm js-jump-poster-filter" data-filter="{{ $category }}">Lihat Daftar Poster</a>
-                                    <a href="{{ route('contributor.dashboard') }}" class="btn btn-outline btn-sm">Upload Poster Event</a>
+                                    <a href="#event-trabas" class="btn btn-solid btn-sm js-jump-poster-filter" data-filter="{{ $category }}" data-i18n="schedule.seePosterList">Lihat Daftar Poster</a>
+                                    <a href="{{ route('contributor.dashboard') }}" class="btn btn-outline btn-sm" data-i18n="nav.uploadFull">Upload Poster Event</a>
                                 @else
-                                    <a href="{{ $whatsappUrl }}?text={{ urlencode('Halo JavaEnduro, saya mau request jadwal Open Trip Trabas Adventure.') }}" target="_blank" rel="noopener" class="btn btn-wa btn-sm">Request Open Trip via WA</a>
-                                    <a href="#rute" class="btn btn-outline btn-sm">Lihat Pilihan Rute</a>
+                                    <a href="{{ $whatsappUrl }}?text={{ urlencode('Halo JavaEnduro, saya mau request jadwal Open Trip Trabas Adventure.') }}" target="_blank" rel="noopener" class="btn btn-wa btn-sm" data-i18n="schedule.reqOpenTrip">Request Open Trip via WA</a>
+                                    <a href="#rute" class="btn btn-outline btn-sm" data-i18n="schedule.seeRoutes">Lihat Pilihan Rute</a>
                                 @endif
                             </div>
                         </div>
@@ -259,13 +280,15 @@
                                                     data-title="{{ $item['title'] }}"
                                                     data-date="{{ $item['date_label'] }}"
                                                     data-loc="{{ $item['location'] }}"
-                                                    data-category="{{ $category }}">
+                                                    data-category="{{ $category }}"
+                                                    data-i18n="schedule.viewPoster">
                                                 Lihat Poster
                                             </button>
                                         @else
                                             <a href="{{ $whatsappUrl }}?text={{ urlencode('Halo JavaEnduro, saya ingin daftar Open Trip: ' . $item['title'] . ' (' . $item['full_date_label'] . ')') }}"
                                                target="_blank" rel="noopener"
-                                               class="btn btn-solid btn-sm">
+                                               class="btn btn-solid btn-sm"
+                                               data-i18n="schedule.joinWa">
                                                 Daftar / Tanya WA
                                             </a>
                                         @endif
@@ -284,20 +307,20 @@
         <div class="wrap">
             <div class="section-head-row">
                 <div class="section-head">
-                    <span class="eyebrow">Poster Event Trabas</span>
-                    <h2>Info Poster Event Se-Indonesia</h2>
-                    <p>Klik poster untuk memperbesar detail acara. Semua poster diunggah kontributor &amp; panitia event lalu divalidasi admin sebelum tayang.</p>
+                    <span class="eyebrow" data-i18n="poster.eyebrow">Poster Event Trabas</span>
+                    <h2 data-i18n="poster.title">Info Poster Event Se-Indonesia</h2>
+                    <p data-i18n="poster.desc">Klik poster untuk memperbesar detail acara. Semua poster diunggah kontributor &amp; panitia event lalu divalidasi admin sebelum tayang.</p>
                 </div>
                 <a href="{{ route('contributor.dashboard') }}" class="btn btn-solid">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                    Upload Poster Event
+                    <span data-i18n="nav.uploadFull">Upload Poster Event</span>
                 </a>
             </div>
 
             <div class="poster-toolbar">
                 <div class="filter-pills" role="group" aria-label="Filter Kategori Poster">
                     <button type="button" class="filter-pill is-active js-poster-filter" data-filter="all">
-                        Semua ({{ $eventPosters->count() }})
+                        <span data-i18n="common.all">Semua</span> ({{ $eventPosters->count() }})
                     </button>
                     @foreach (\App\Models\EventPoster::CATEGORIES as $category)
                         @php $catCount = $eventPostersByCategory->get($category, collect())->count(); @endphp
@@ -312,16 +335,16 @@
 
                 <div class="poster-search">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                    <input type="search" id="poster-search-input" placeholder="Cari nama event, kota, provinsi..." aria-label="Cari poster event trabas">
+                    <input type="search" id="poster-search-input" placeholder="Cari nama event, kota, provinsi..." data-i18n-placeholder="poster.searchPlaceholder" aria-label="Cari poster event trabas">
                 </div>
             </div>
 
             @if ($eventPosters->isEmpty())
                 <div class="empty-state">
-                    <h3>Belum ada poster event yang tayang</h3>
-                    <p>Jadilah panitia atau kontributor pertama yang membagikan informasi poster event trabas di sini.</p>
+                    <h3 data-i18n="poster.emptyTitle">Belum ada poster event yang tayang</h3>
+                    <p data-i18n="poster.emptyDesc">Jadilah panitia atau kontributor pertama yang membagikan informasi poster event trabas di sini.</p>
                     <div class="empty-state-actions">
-                        <a href="{{ route('contributor.dashboard') }}" class="btn btn-solid btn-sm">Upload Poster Sekarang</a>
+                        <a href="{{ route('contributor.dashboard') }}" class="btn btn-solid btn-sm" data-i18n="poster.uploadNow">Upload Poster Sekarang</a>
                     </div>
                 </div>
             @else
@@ -339,8 +362,8 @@
                             <div class="poster-thumb">
                                 <img src="{{ $poster->image_url }}" alt="Poster {{ $poster->display_title }}" loading="lazy">
                                 <div class="poster-thumb-badges">
-                                    <span class="poster-badge-cat">{{ $poster->category === 'Trabas Baksos Adventure' ? 'Baksos' : 'Race Adventure' }}</span>
-                                    <span class="poster-badge-status {{ $poster->is_upcoming ? 'upcoming' : 'done' }}">
+                                    <span class="poster-badge-cat" data-i18n-text>{{ $poster->category === 'Trabas Baksos Adventure' ? 'Baksos' : 'Race Adventure' }}</span>
+                                    <span class="poster-badge-status {{ $poster->is_upcoming ? 'upcoming' : 'done' }}" data-i18n-text>
                                         {{ $poster->event_status_label }}
                                     </span>
                                 </div>
@@ -361,17 +384,17 @@
                 </div>
 
                 <div class="empty-state" id="poster-no-results" hidden style="margin-top:1rem;">
-                    <h3>Poster tidak ditemukan</h3>
-                    <p>Coba ganti kata kunci pencarian atau pilih kategori "Semua" untuk melihat seluruh poster event.</p>
+                    <h3 data-i18n="poster.notFoundTitle">Poster tidak ditemukan</h3>
+                    <p data-i18n="poster.notFoundDesc">Coba ganti kata kunci pencarian atau pilih kategori "Semua" untuk melihat seluruh poster event.</p>
                 </div>
             @endif
 
             <div class="contrib-banner">
                 <div>
-                    <h3>Punya Event Trabas, Baksos, atau Race Adventure?</h3>
-                    <p>Bagikan poster event komunitas kamu di JavaEnduro secara gratis agar mudah ditemukan rider trail dari seluruh Indonesia.</p>
+                    <h3 data-i18n="poster.bannerTitle">Punya Event Trabas, Baksos, atau Race Adventure?</h3>
+                    <p data-i18n="poster.bannerDesc">Bagikan poster event komunitas kamu di JavaEnduro secara gratis agar mudah ditemukan rider trail dari seluruh Indonesia.</p>
                 </div>
-                <a href="{{ route('contributor.register') }}" class="btn btn-solid">Daftar &amp; Upload Poster</a>
+                <a href="{{ route('contributor.register') }}" class="btn btn-solid" data-i18n="poster.bannerCta">Daftar &amp; Upload Poster</a>
             </div>
         </div>
     </section>
@@ -380,9 +403,9 @@
     <section class="section" id="rute">
         <div class="wrap">
             <div class="section-head">
-                <span class="eyebrow">Rute &amp; Paket Open Trip</span>
-                <h2>Pilih Destinasi Trabas Favoritmu</h2>
-                <p>Empat karakter medan pilihan JavaEnduro di Malang &amp; lereng Semeru — mulai dari jalur ramah pemula hingga medan ekstrem. Klik kartu untuk melihat peta jalur, video teaser, dan galeri foto.</p>
+                <span class="eyebrow" data-i18n="route.eyebrow">Rute &amp; Paket Open Trip</span>
+                <h2 data-i18n="route.title">Pilih Destinasi Trabas Favoritmu</h2>
+                <p data-i18n="route.desc">Empat karakter medan pilihan JavaEnduro di Malang &amp; lereng Semeru — mulai dari jalur ramah pemula hingga medan ekstrem. Klik kartu untuk melihat peta jalur, video teaser, dan galeri foto.</p>
             </div>
             <div class="route-grid">
                 @foreach ($routes as $route)
@@ -405,7 +428,7 @@
                                 <span class="route-icon-mark">
                                     @include('partials.trail-icon', ['icon' => $route->icon])
                                 </span>
-                                <span class="diff diff-{{ $diffSlug }}">{{ $route->difficulty }}</span>
+                                <span class="diff diff-{{ $diffSlug }}" data-i18n-text>{{ $route->difficulty }}</span>
                             </div>
                             <h3>{{ $route->name }}</h3>
                             <div class="route-meta-pills tabular">
@@ -418,11 +441,11 @@
                                     {{ $route->elevation }}
                                 </span>
                                 @if ($route->photos->isNotEmpty())
-                                    <span class="route-meta-pill">{{ $route->photos->count() }} Foto</span>
+                                    <span class="route-meta-pill">{{ $route->photos->count() }} <span data-i18n="common.photos">Foto</span></span>
                                 @endif
                             </div>
-                            <p>{{ $route->short_description }}</p>
-                            <span class="route-card-cta">Lihat Detail Rute →</span>
+                            <p data-i18n-text>{{ $route->short_description }}</p>
+                            <span class="route-card-cta" data-i18n="route.viewDetail">Lihat Detail Rute →</span>
                         </div>
                     </button>
                 @endforeach
@@ -435,32 +458,33 @@
         <dialog id="route-detail-{{ $route->id }}" class="route-detail-dialog">
             <button type="button" class="route-detail-close" aria-label="Tutup">&times;</button>
             <div class="route-detail-head">
-                <span class="diff diff-{{ $diffSlug }}">{{ $route->difficulty }}</span>
+                <span class="diff diff-{{ $diffSlug }}" data-i18n-text>{{ $route->difficulty }}</span>
                 <h3>{{ $route->name }}</h3>
                 <div class="route-meta-pills tabular">
-                    <span class="route-meta-pill">Jarak: {{ $route->distance }}</span>
-                    <span class="route-meta-pill">Elevasi: {{ $route->elevation }}</span>
+                    <span class="route-meta-pill"><span data-i18n="route.distanceLbl">Jarak</span>: {{ $route->distance }}</span>
+                    <span class="route-meta-pill"><span data-i18n="route.elevationLbl">Elevasi</span>: {{ $route->elevation }}</span>
                 </div>
             </div>
-            <p class="route-detail-desc">{{ $route->description }}</p>
+            <p class="route-detail-desc" data-i18n-text>{{ $route->description }}</p>
             <div class="route-detail-cta">
                 <a class="btn btn-wa btn-sm"
                    href="{{ $whatsappUrl }}?text={{ urlencode('Halo JavaEnduro, saya tertarik gabung Open Trip rute: ' . $route->name) }}"
-                   target="_blank" rel="noopener">
+                   target="_blank" rel="noopener"
+                   data-i18n="route.bookRouteWa">
                     Tanya / Booking Rute Ini via WhatsApp
                 </a>
             </div>
 
             @if ($route->map_image_url)
                 <div class="route-detail-section">
-                    <h4>Peta Jalur</h4>
+                    <h4 data-i18n="route.mapTitle">Peta Jalur</h4>
                     <img src="{{ $route->map_image_url }}" alt="Peta jalur {{ $route->name }}" loading="lazy">
                 </div>
             @endif
 
             @if ($route->has_teaser_video)
                 <div class="route-detail-section">
-                    <h4>Video Teaser</h4>
+                    <h4 data-i18n="route.videoTitle">Video Teaser</h4>
                     @if ($route->teaser_video_url)
                         <video src="{{ $route->teaser_video_url }}" controls playsinline></video>
                     @else
@@ -473,7 +497,7 @@
 
             @if ($route->photos->isNotEmpty())
                 <div class="route-detail-section" data-section="gallery">
-                    <h4>Galeri Foto</h4>
+                    <h4 data-i18n="route.galleryTitle">Galeri Foto</h4>
                     <div class="route-detail-gallery">
                         @foreach ($route->photos as $photo)
                             <img src="{{ $photo->image_url }}" alt="Foto {{ $route->name }}" loading="lazy">
@@ -489,14 +513,14 @@
         <div class="wrap">
             <div class="section-head-row">
                 <div class="section-head">
-                    <span class="eyebrow">Galeri Momen</span>
-                    <h2>Dokumentasi Trek Terakhir</h2>
-                    <p>Rasakan langsung keseruan jalur open trip JavaEnduro. Filter berdasarkan rute atau klik foto mana saja untuk melihat mode layar penuh &amp; slideshow.</p>
+                    <span class="eyebrow" data-i18n="gallery.eyebrow">Galeri Momen</span>
+                    <h2 data-i18n="gallery.title">Dokumentasi Trek Terakhir</h2>
+                    <p data-i18n="gallery.desc">Rasakan langsung keseruan jalur open trip JavaEnduro. Filter berdasarkan rute atau klik foto mana saja untuk melihat mode layar penuh &amp; slideshow.</p>
                 </div>
                 @if ($galleryPhotos->isNotEmpty())
                     <button type="button" class="btn btn-solid" id="gal-start-slideshow">
                         <svg viewBox="0 0 24 24" fill="currentColor" style="width:16px;height:16px;"><path d="M8 5v14l11-7z"/></svg>
-                        Putar Slideshow ({{ $galleryPhotos->count() }} Foto)
+                        <span><span data-i18n="gallery.playSlideshow">Putar Slideshow</span> ({{ $galleryPhotos->count() }} <span data-i18n="common.photos">Foto</span>)</span>
                     </button>
                 @endif
             </div>
@@ -506,14 +530,14 @@
                     <div class="empty-state-icon">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                     </div>
-                    <h3>Belum ada foto dokumentasi</h3>
-                    <p>Tambahkan foto dokumentasi melalui halaman edit rute di panel admin agar tampil di sini.</p>
+                    <h3 data-i18n="gallery.emptyTitle">Belum ada foto dokumentasi</h3>
+                    <p data-i18n="gallery.emptyDesc">Tambahkan foto dokumentasi melalui halaman edit rute di panel admin agar tampil di sini.</p>
                 </div>
             @else
                 <div class="gal-toolbar">
                     <div class="filter-pills" role="group" aria-label="Filter Dokumentasi Berdasarkan Rute">
                         <button type="button" class="filter-pill is-active js-gal-filter" data-route="all">
-                            Semua Rute ({{ $galleryPhotos->count() }})
+                            <span data-i18n="gallery.allRoutes">Semua Rute</span> ({{ $galleryPhotos->count() }})
                         </button>
                         @foreach ($galleryRoutes as $route)
                             <button type="button" class="filter-pill js-gal-filter" data-route="{{ $route->id }}">
@@ -542,7 +566,7 @@
                                 </span>
                                 <span class="gal-zoom-pill">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-                                    Perbesar
+                                    <span data-i18n="gallery.expand">Perbesar</span>
                                 </span>
                             </div>
                             <div class="gal-card-bottom">
@@ -567,8 +591,8 @@
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                         </div>
                         <div>
-                            <strong>Ingin lihat lebih banyak video &amp; dokumentasi trabas?</strong>
-                            <span>Ikuti keseruan rider JavaEnduro setiap pekan di Instagram &amp; TikTok resmi kami.</span>
+                            <strong data-i18n="gallery.socialTitle">Ingin lihat lebih banyak video &amp; dokumentasi trabas?</strong>
+                            <span data-i18n="gallery.socialDesc">Ikuti keseruan rider JavaEnduro setiap pekan di Instagram &amp; TikTok resmi kami.</span>
                         </div>
                     </div>
                     <div class="gal-social-actions">
@@ -589,13 +613,13 @@
                 @endif
             </div>
             <div class="about-copy">
-                <span class="eyebrow">Tentang JavaEnduro</span>
+                <span class="eyebrow" data-i18n="about.eyebrow">Tentang JavaEnduro</span>
                 <h2>{{ $about->heading }}</h2>
-                <p>{{ $about->paragraph_1 }}</p>
-                <p>{{ $about->paragraph_2 }}</p>
+                <p data-i18n-text>{{ $about->paragraph_1 }}</p>
+                <p data-i18n-text>{{ $about->paragraph_2 }}</p>
                 <div class="value-row">
                     @foreach ($about->value_chips as $chip)
-                        <span class="value-chip">{{ $chip }}</span>
+                        <span class="value-chip" data-i18n-text>{{ $chip }}</span>
                     @endforeach
                 </div>
             </div>
@@ -607,9 +631,9 @@
         <div class="wrap">
             <div class="contact">
                 <div>
-                    <span class="eyebrow">Basecamp &amp; Kontak</span>
-                    <h2>Hubungi JavaEnduro</h2>
-                    <p class="contact-note">Mau gabung open trip, tanya kondisi jalur terbaru, atau kirim info kerja sama event trabas? Hubungi kami lewat kanal resmi berikut.</p>
+                    <span class="eyebrow" data-i18n="contact.eyebrow">Basecamp &amp; Kontak</span>
+                    <h2 data-i18n="contact.title">Hubungi JavaEnduro</h2>
+                    <p class="contact-note" data-i18n="contact.desc">Mau gabung open trip, tanya kondisi jalur terbaru, atau kirim info kerja sama event trabas? Hubungi kami lewat kanal resmi berikut.</p>
 
                     <div class="contact-map">
                         <iframe
@@ -618,7 +642,7 @@
                             referrerpolicy="no-referrer-when-downgrade"
                             allowfullscreen
                             title="Peta lokasi Javaenduro Basecamp"></iframe>
-                        <a class="contact-map-link" href="https://maps.app.goo.gl/KRxRi2roodBkAqrw9" target="_blank" rel="noopener">Buka di Google Maps →</a>
+                        <a class="contact-map-link" href="https://maps.app.goo.gl/KRxRi2roodBkAqrw9" target="_blank" rel="noopener" data-i18n="contact.openMaps">Buka di Google Maps →</a>
                     </div>
                 </div>
                 <div class="contact-links">
@@ -646,7 +670,7 @@
     <footer>
         <div class="wrap foot-row">
             <span>© {{ date('Y') }} <strong>JAVAENDURO</strong> — Trabas Chill Adventure</span>
-            <span>Basecamp Poncokusumo, Malang, Jawa Timur</span>
+            <span data-i18n="footer.loc">Basecamp Poncokusumo, Malang, Jawa Timur</span>
         </div>
     </footer>
 </main>
@@ -692,7 +716,7 @@
                 <div class="glb-title" id="glb-title"></div>
                 <div class="glb-sub tabular" id="glb-sub"></div>
             </div>
-            <button type="button" class="btn btn-solid btn-sm" id="glb-open-route-btn">Lihat Detail Rute →</button>
+            <button type="button" class="btn btn-solid btn-sm" id="glb-open-route-btn" data-i18n="route.viewDetail">Lihat Detail Rute →</button>
         </div>
         <div class="glb-thumbs" id="glb-thumbs"></div>
     </div>
@@ -956,8 +980,9 @@
 
             var meta = slot.querySelector('.js-slot-meta');
             if (meta) {
+                var diffLabel = window.jeTranslateTerm ? window.jeTranslateTerm(photo.difficulty) : photo.difficulty;
                 meta.innerHTML =
-                    '<span>' + photo.difficulty + '</span>' +
+                    '<span>' + diffLabel + '</span>' +
                     '<span class="gal-meta-sep">•</span>' +
                     '<span>' + photo.distance + '</span>' +
                     '<span class="gal-meta-sep">•</span>' +
@@ -1135,7 +1160,8 @@
             glbImg.src = photo.image_url;
             glbImg.alt = photo.route_name;
             glbTitle.textContent = photo.route_name;
-            glbSub.textContent = photo.difficulty + ' • ' + photo.distance + ' • ' + photo.elevation;
+            var diffLabel = window.jeTranslateTerm ? window.jeTranslateTerm(photo.difficulty) : photo.difficulty;
+            glbSub.textContent = diffLabel + ' • ' + photo.distance + ' • ' + photo.elevation;
             glbCounter.textContent = (currentPos + 1) + ' / ' + pool.length;
             if (glbOpenRoute) {
                 glbOpenRoute.dataset.targetRoute = 'route-detail-' + photo.route_id;
@@ -1242,6 +1268,15 @@
         }
 
         filterGallery('all');
+
+        window.jeRefreshGalleryLanguage = function () {
+            slotPhotos.forEach(function (photo, idx) {
+                if (photo && slots[idx]) setSlotMeta(slots[idx], photo);
+            });
+            if (glb && glb.open && pool[currentPos]) {
+                showPhoto(currentPos);
+            }
+        };
     })();
 
     (function () {
@@ -1256,6 +1291,235 @@
             if (img.complete) syncCoverOrientation(img);
             img.addEventListener('load', function () { syncCoverOrientation(img); });
         });
+    })();
+
+    (function () {
+        // Dark Mode / Light Mode toggle dengan simpanan localStorage.
+        var themeBtn = document.getElementById('theme-toggle');
+
+        function applyTheme(theme) {
+            var isDark = theme === 'dark';
+            if (isDark) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            } else {
+                document.documentElement.removeAttribute('data-theme');
+            }
+            if (themeBtn) {
+                themeBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+                themeBtn.setAttribute('aria-label', isDark ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode');
+            }
+        }
+
+        if (themeBtn) {
+            themeBtn.addEventListener('click', function () {
+                var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+                applyTheme(next);
+                try { localStorage.setItem('je_theme', next); } catch (e) {}
+            });
+        }
+
+        applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+    })();
+
+    (function () {
+        // Switch Bahasa Indonesia (ID) <-> English (EN) secara instan & tersimpan di localStorage.
+        var langBtn = document.getElementById('lang-toggle');
+        var currentLang = 'id';
+
+        var enKeys = {
+            'nav.beranda': 'Home',
+            'nav.jadwal': 'Schedule',
+            'nav.event-trabas': 'Posters',
+            'nav.rute': 'Routes',
+            'nav.galeri': 'Gallery',
+            'nav.tentang': 'About',
+            'nav.kontak': 'Contact',
+            'nav.upload': 'Upload Poster',
+            'nav.uploadFull': 'Upload Event Poster',
+
+            'hero.eyebrow': 'Trail Ride Schedule & Open Trip Adventure Info',
+            'hero.sub': 'Your hub for <strong>trail ride event schedules</strong> across Indonesia and <strong>JavaEnduro open trip adventure</strong> schedules in Malang &amp; Mt. Semeru foothills. Check dates, locations, event posters, and trail routes on one easy-to-browse page.',
+            'hero.ctaSchedule': 'View Open Trip Schedule',
+            'hero.ctaPosters': 'Trail Event Posters',
+            'hero.hl1': 'Updated & verified schedules',
+            'hero.hl2': 'Beginner to extreme open trips',
+            'hero.hl3': 'Free event poster submission',
+            'hero.nextEvent': 'Upcoming Trip',
+            'hero.latestEvent': 'Latest Agenda',
+            'hero.dateLbl': 'Event Date',
+            'hero.locLbl': 'Meeting Point / Location',
+            'hero.askWa': 'Ask via WhatsApp',
+            'hero.allSchedules': 'All Schedules',
+
+            'guide.1.title': '1. Check Open Trip Schedule',
+            'guide.1.desc': 'Browse upcoming JavaEnduro open trips, charity trail rides, and race adventures.',
+            'guide.2.title': '2. Find Trail Event Posters',
+            'guide.2.desc': 'Filter by category or search by city to view official trail event posters.',
+            'guide.3.title': '3. Choose Adventure Routes',
+            'guide.3.desc': 'Compare difficulty, distance, and elevation before joining an open trip.',
+
+            'schedule.eyebrow': 'Upcoming Schedule',
+            'schedule.title': 'Open Trip & Trail Event Schedule',
+            'schedule.desc': 'Pick a category below to quickly view the 5 closest upcoming schedules.',
+            'schedule.bookWa': 'Book Open Trip (WA)',
+            'schedule.seeAllPosters': 'View All Posters →',
+            'schedule.emptyTitle': 'No upcoming events in this category yet',
+            'schedule.emptyDesc': 'New schedules will be updated soon. Check the event posters below or message our admin to request a custom open trip date.',
+            'schedule.seePosterList': 'Browse Event Posters',
+            'schedule.reqOpenTrip': 'Request Open Trip via WA',
+            'schedule.seeRoutes': 'Explore Trail Routes',
+            'schedule.viewPoster': 'View Poster',
+            'schedule.joinWa': 'Register / Ask WA',
+
+            'poster.eyebrow': 'Trail Event Posters',
+            'poster.title': 'Nationwide Trail Event Posters',
+            'poster.desc': 'Click any poster to zoom in for full details. Submitted by organizers & contributors and verified by admin before publishing.',
+            'poster.searchPlaceholder': 'Search event name, city, province...',
+            'poster.emptyTitle': 'No event posters published yet',
+            'poster.emptyDesc': 'Be the first organizer or contributor to share a trail event poster here.',
+            'poster.uploadNow': 'Upload Poster Now',
+            'poster.notFoundTitle': 'No posters found',
+            'poster.notFoundDesc': 'Try a different keyword or select "All" to view every trail event poster.',
+            'poster.bannerTitle': 'Hosting a Trail Ride, Charity Ride, or Race Adventure?',
+            'poster.bannerDesc': 'Share your community event poster on JavaEnduro for free so trail riders across Indonesia can easily find it.',
+            'poster.bannerCta': 'Register & Upload Poster',
+
+            'route.eyebrow': 'Open Trip Routes & Packages',
+            'route.title': 'Choose Your Favorite Trail Destination',
+            'route.desc': 'Signature JavaEnduro terrains in Malang & Mt. Semeru foothills — from beginner-friendly trails to extreme tracks. Click any card for route map, teaser video, and photo gallery.',
+            'route.viewDetail': 'View Route Details →',
+            'route.distanceLbl': 'Distance',
+            'route.elevationLbl': 'Elevation',
+            'route.bookRouteWa': 'Ask / Book This Route via WhatsApp',
+            'route.mapTitle': 'Trail Map',
+            'route.videoTitle': 'Teaser Video',
+            'route.galleryTitle': 'Photo Gallery',
+
+            'gallery.eyebrow': 'Trail Gallery',
+            'gallery.title': 'Latest Trail Documentation',
+            'gallery.desc': 'Experience the thrill of JavaEnduro open trip trails. Filter by route or click any photo for fullscreen view & slideshow.',
+            'gallery.playSlideshow': 'Play Slideshow',
+            'gallery.emptyTitle': 'No trail photos yet',
+            'gallery.emptyDesc': 'Upload trail documentation photos from the route editor in the admin panel.',
+            'gallery.allRoutes': 'All Routes',
+            'gallery.expand': 'Expand',
+            'gallery.socialTitle': 'Want to see more trail videos & ride moments?',
+            'gallery.socialDesc': 'Follow JavaEnduro riders every weekend on our official Instagram & TikTok.',
+
+            'about.eyebrow': 'About JavaEnduro',
+            'contact.eyebrow': 'Basecamp & Contact',
+            'contact.title': 'Contact JavaEnduro',
+            'contact.desc': 'Want to join an open trip, check trail conditions, or collaborate on a trail event? Reach us through our official channels.',
+            'contact.openMaps': 'Open in Google Maps →',
+            'footer.loc': 'Poncokusumo Basecamp, Malang, East Java',
+
+            'common.all': 'All',
+            'common.photos': 'Photos'
+        };
+
+        var enTextMap = {
+            'KM jalur terpetakan': 'KM mapped trails',
+            'Rider aktif': 'Active riders',
+            'Event / tahun': 'Events / year',
+            'Gunung dijelajahi': 'Mountains explored',
+            'Pemula': 'Beginner',
+            'Menengah': 'Intermediate',
+            'Ekstrem': 'Extreme',
+            'Akan Datang': 'Upcoming',
+            'Selesai': 'Completed',
+            'Baksos': 'Charity Ride',
+            'Jadwal event open trabas by Javaenduro.': 'Official open trip trail adventure schedules hosted by JavaEnduro.',
+            'Jadwal Trabas Baksos Adventure seperti pembangunan masjid atau donasi pada hal tertentu.': 'Charity trail adventure rides supporting mosque construction and community donations.',
+            'Jadwal Race atau event Adventure MAT, Hiu Selatan, KWB, atau event yang tidak berhubungan dengan donasi.': 'Enduro race and adventure trail events such as MAT, Hiu Selatan, KWB, and non-charity rallies.',
+            'Solidaritas Konvoi': 'Convoy Solidarity',
+            'Safety Riding': 'Safety Riding',
+            'Leave No Trace': 'Leave No Trace',
+            'Regenerasi Rider': 'Rider Regeneration',
+            'JavaEnduro lahir dari kebiasaan sekelompok rider Malang yang lebih sering pulang berlumpur daripada berdebu. Kami memetakan jalur yang tidak ada di GPS mana pun — dari kaki Semeru sampai hutan pinus Cangar.':
+                'JavaEnduro was born from a crew of Malang trail riders who come home covered in mud more often than dust. We map off-grid trails you will never find on any GPS — from the foothills of Mt. Semeru to the pine forests of Cangar.',
+            'Kami bukan komunitas balap. Kami komunitas yang mengukur perjalanan dari seberapa jujur medannya, bukan seberapa cepat sampainya. Setiap member wajib bawa pulang sampahnya sendiri — trek yang kami rawat hari ini yang akan kami trabas lagi tahun depan.':
+                'We are not a racing club. We measure every ride by how honest the terrain is, not how fast we finish. Every rider packs out their own trash — the trails we care for today are the ones we will ride again next year.',
+            'Siapa bilang Semeru cuma bisa dinikmati dengan jalan kaki sampai puncak?':
+                'Who says Mt. Semeru can only be enjoyed by hiking to the summit?',
+            'Bromo bukan cuma soal lautan pasir yang difoto dari atas jeep.':
+                'Mt. Bromo is more than just a sea of sand photographed from a tourist jeep.'
+        };
+
+        function normalizeText(str) {
+            return String(str || '').replace(/\r\n/g, '\n').trim();
+        }
+
+        function translateDynamicText(original) {
+            var clean = normalizeText(original);
+            if (enTextMap[clean]) return enTextMap[clean];
+
+            if (clean.indexOf('Siapa bilang Semeru cuma bisa dinikmati') === 0) {
+                return "Who says Mt. Semeru can only be enjoyed by hiking to the summit? Along its foothills, experience a different thrill — opening the throttle on trails built for flow and speed, dominated by dirt and volcanic sand.\n\nAlong the way, you'll cross rivers, weave through cool pine forests, and hit motocross-style jumps that keep your adrenaline pumping from start to finish.\n\nNeed a breather? Stop by Kampung 6 or Semeru Wajak Pine Forest for a relaxed coffee before hitting the trail again. At the finish in Pendopo Purbakala or Candi Jawar, Mt. Semeru stands tall in the distance — making every mile worth it.";
+            }
+            if (clean.indexOf('Bromo bukan cuma soal lautan pasir') === 0) {
+                return "Mt. Bromo is more than just a sea of sand photographed from a tourist jeep. With JAVAENDURO, we take you deeper — carving across savannas, conquering volcanic sand, and riding mountain slopes untouched by regular vehicles.\n\nOur route leads you to hidden gems: Jurang Samad savanna with its rest cabin, the sand flats and springs of Widodaren, Puncaksari flower hills, and the summit of Hargowulan — blending scenic cruising with steep climbs and sand jumps.\n\nAll trails are exclusive for dirt bikes, away from regular jeep traffic. If you're looking for a more personal and thrilling way to experience Bromo, JAVAENDURO is ready to guide you.";
+            }
+            return original;
+        }
+
+        window.jeTranslateTerm = function (term) {
+            if (currentLang === 'en' && enTextMap[term]) return enTextMap[term];
+            return term;
+        };
+
+        function applyLanguage(lang) {
+            currentLang = lang === 'en' ? 'en' : 'id';
+            document.documentElement.setAttribute('lang', currentLang);
+            document.title = currentLang === 'en'
+                ? 'JavaEnduro — Trail Ride Schedule & Open Trip Adventure Info'
+                : 'JavaEnduro — Info Jadwal Trabas & Open Trip Trabas Adventure';
+
+            document.querySelectorAll('[data-i18n]').forEach(function (el) {
+                if (el.dataset.origText === undefined) el.dataset.origText = el.textContent;
+                var key = el.dataset.i18n;
+                el.textContent = (currentLang === 'en' && enKeys[key]) ? enKeys[key] : el.dataset.origText;
+            });
+
+            document.querySelectorAll('[data-i18n-html]').forEach(function (el) {
+                if (el.dataset.origHtml === undefined) el.dataset.origHtml = el.innerHTML;
+                var key = el.dataset.i18nHtml;
+                el.innerHTML = (currentLang === 'en' && enKeys[key]) ? enKeys[key] : el.dataset.origHtml;
+            });
+
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) {
+                if (el.dataset.origPlaceholder === undefined) el.dataset.origPlaceholder = el.getAttribute('placeholder') || '';
+                var key = el.dataset.i18nPlaceholder;
+                el.setAttribute('placeholder', (currentLang === 'en' && enKeys[key]) ? enKeys[key] : el.dataset.origPlaceholder);
+            });
+
+            document.querySelectorAll('[data-i18n-text]').forEach(function (el) {
+                if (el.dataset.origText === undefined) el.dataset.origText = el.textContent;
+                el.textContent = currentLang === 'en' ? translateDynamicText(el.dataset.origText) : el.dataset.origText;
+            });
+
+            if (langBtn) {
+                langBtn.querySelectorAll('[data-lang-opt]').forEach(function (opt) {
+                    opt.classList.toggle('is-active', opt.dataset.langOpt === currentLang);
+                });
+            }
+
+            if (window.jeRefreshGalleryLanguage) {
+                window.jeRefreshGalleryLanguage();
+            }
+        }
+
+        if (langBtn) {
+            langBtn.addEventListener('click', function () {
+                var next = currentLang === 'id' ? 'en' : 'id';
+                applyLanguage(next);
+                try { localStorage.setItem('je_lang', next); } catch (e) {}
+            });
+        }
+
+        try {
+            var savedLang = localStorage.getItem('je_lang');
+            if (savedLang === 'en') applyLanguage('en');
+        } catch (e) {}
     })();
 </script>
 </body>
