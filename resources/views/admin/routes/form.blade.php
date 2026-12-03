@@ -12,7 +12,7 @@
 
     <form method="POST"
           action="{{ $route->exists ? route('admin.routes.update', $route) : route('admin.routes.store') }}"
-          class="admin-form" enctype="multipart/form-data">
+          class="admin-form js-heic-upload-form" enctype="multipart/form-data">
         @csrf
         @if ($route->exists) @method('PUT') @endif
 
@@ -134,17 +134,17 @@
             </div>
         </div>
 
-        <form method="POST" action="{{ route('admin.routes.photos.store', $route) }}" class="admin-form" enctype="multipart/form-data" style="margin-bottom:1.5rem;">
+        <form method="POST" action="{{ route('admin.routes.photos.store', $route) }}" class="admin-form js-heic-upload-form" enctype="multipart/form-data" style="margin-bottom:1.5rem;">
             @csrf
             <div class="admin-field">
                 <label for="photos">Tambah Foto</label>
                 <input type="file" id="photos" name="photos[]" accept="image/*,.heic,.heif" multiple required>
-                <span class="hint">Bisa pilih beberapa foto sekaligus. Mendukung JPG, PNG, WebP, dan HEIC/HEIF (iPhone — otomatis dikonversi ke JPG), maks 12MB per foto.</span>
+                <span class="hint">Bisa pilih beberapa foto sekaligus. Mendukung JPG, PNG, WebP, dan HEIC/HEIF (iPhone — otomatis dikonversi ke JPG sebelum diunggah), maks 12MB per foto.</span>
                 @error('photos') <span class="field-error">{{ $message }}</span> @enderror
                 @error('photos.*') <span class="field-error">{{ $message }}</span> @enderror
             </div>
             <div class="admin-form-actions">
-                <button type="submit" class="btn btn-solid btn-sm" style="cursor:pointer;">Unggah Foto</button>
+                <button type="submit" class="btn btn-solid btn-sm js-heic-submit" style="cursor:pointer;">Unggah Foto</button>
             </div>
         </form>
 
@@ -326,4 +326,91 @@
             </script>
         @endif
     @endif
+
+    <script>
+        (function () {
+            // Konversi otomatis file .heic/.heif ke .jpg langsung di browser sebelum dikirim ke server,
+            // supaya upload HEIC selalu berhasil di VPS Linux meski belum terpasang libheif/ImageMagick.
+            var forms = document.querySelectorAll('.js-heic-upload-form');
+            if (!forms.length || typeof DataTransfer === 'undefined') return;
+
+            var heicLibPromise = null;
+            function loadHeic2Any() {
+                if (window.heic2any) return Promise.resolve(window.heic2any);
+                if (heicLibPromise) return heicLibPromise;
+                heicLibPromise = new Promise(function (resolve, reject) {
+                    var s = document.createElement('script');
+                    s.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+                    s.onload = function () {
+                        if (window.heic2any) resolve(window.heic2any);
+                        else reject(new Error('heic2any unavailable'));
+                    };
+                    s.onerror = reject;
+                    document.head.appendChild(s);
+                });
+                return heicLibPromise;
+            }
+
+            function isHeicFile(file) {
+                return /\.(heic|heif)$/i.test(file.name || '') || /heic|heif/i.test(file.type || '');
+            }
+
+            forms.forEach(function (form) {
+                form.addEventListener('submit', function (e) {
+                    if (form.dataset.heicConverted === '1') return;
+
+                    var fileInputs = Array.prototype.slice.call(form.querySelectorAll('input[type="file"]'));
+                    var hasHeic = fileInputs.some(function (input) {
+                        return Array.prototype.slice.call(input.files || []).some(isHeicFile);
+                    });
+
+                    if (!hasHeic) return;
+
+                    e.preventDefault();
+                    var submitBtn = form.querySelector('button[type="submit"]');
+                    var origLabel = submitBtn ? submitBtn.textContent : '';
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.textContent = 'Mengonversi HEIC ke JPG...';
+                    }
+
+                    loadHeic2Any()
+                        .then(function (heic2any) {
+                            return Promise.all(fileInputs.map(function (input) {
+                                var files = Array.prototype.slice.call(input.files || []);
+                                if (!files.some(isHeicFile)) return Promise.resolve();
+
+                                return Promise.all(files.map(function (file) {
+                                    if (!isHeicFile(file)) return Promise.resolve(file);
+                                    return heic2any({ blob: file, toType: 'image/jpeg', quality: 0.88 })
+                                        .then(function (result) {
+                                            var blob = Array.isArray(result) ? result[0] : result;
+                                            var jpgName = (file.name || 'photo.heic').replace(/\.(heic|heif)$/i, '.jpg');
+                                            return new File([blob], jpgName, { type: 'image/jpeg', lastModified: Date.now() });
+                                        });
+                                })).then(function (convertedFiles) {
+                                    var dt = new DataTransfer();
+                                    convertedFiles.forEach(function (f) { dt.items.add(f); });
+                                    input.files = dt.files;
+                                });
+                            }));
+                        })
+                        .then(function () {
+                            form.dataset.heicConverted = '1';
+                            if (submitBtn) submitBtn.textContent = 'Mengunggah...';
+                            form.submit();
+                        })
+                        .catch(function () {
+                            // Jika browser offline / gagal konversi klien, tetap kirim agar ditangani konverter server.
+                            form.dataset.heicConverted = '1';
+                            if (submitBtn) {
+                                submitBtn.disabled = false;
+                                submitBtn.textContent = origLabel;
+                            }
+                            form.submit();
+                        });
+                });
+            });
+        })();
+    </script>
 @endsection

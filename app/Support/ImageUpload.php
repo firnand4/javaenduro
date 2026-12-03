@@ -79,10 +79,29 @@ class ImageUpload
         $relativeTarget = trim($directory, '/') . '/' . Str::random(40) . '.jpg';
         $targetPath = $disk->path($relativeTarget);
 
-        if (self::convertWithSips($sourcePath, $targetPath)
-            || self::convertWithImagick($sourcePath, $targetPath)
-            || self::convertWithCli($sourcePath, $targetPath)) {
-            return $relativeTarget;
+        // File upload PHP sementara (/tmp/phpXXXXXX) tidak punya ekstensi .heic, padahal
+        // beberapa konverter Linux (ImageMagick/heif-convert) membutuhkannya. Salin sementara.
+        $tempHeic = null;
+        $workingSource = $sourcePath;
+        if (! preg_match('/\.(heic|heif)$/i', $sourcePath)) {
+            $tempHeic = sys_get_temp_dir() . '/je_heic_' . Str::random(16) . '.heic';
+            if (@copy($sourcePath, $tempHeic)) {
+                $workingSource = $tempHeic;
+            } else {
+                $tempHeic = null;
+            }
+        }
+
+        try {
+            if (self::convertWithSips($workingSource, $targetPath)
+                || self::convertWithImagick($workingSource, $targetPath)
+                || self::convertWithCli($workingSource, $targetPath)) {
+                return $relativeTarget;
+            }
+        } finally {
+            if ($tempHeic && is_file($tempHeic)) {
+                @unlink($tempHeic);
+            }
         }
 
         if (is_file($targetPath)) {
@@ -99,6 +118,37 @@ class ImageUpload
 
         return in_array($ext, self::HEIC_EXTENSIONS, true)
             || in_array($mime, self::HEIC_MIMES, true);
+    }
+
+    public static function hasServerConverter(): bool
+    {
+        if (is_executable('/usr/bin/sips') || class_exists(\Imagick::class)) {
+            return true;
+        }
+
+        foreach (['heif-convert', 'magick', 'convert', 'ffmpeg'] as $bin) {
+            if (self::findBinary($bin) !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function findBinary(string $name): ?string
+    {
+        foreach (["/usr/bin/{$name}", "/usr/local/bin/{$name}", "/opt/homebrew/bin/{$name}"] as $path) {
+            if (is_executable($path)) {
+                return $path;
+            }
+        }
+
+        $process = new Process(['which', $name]);
+        $process->setTimeout(5);
+        $process->run();
+        $found = trim($process->getOutput());
+
+        return ($process->isSuccessful() && $found !== '' && is_executable($found)) ? $found : null;
     }
 
     private static function convertWithSips(string $sourcePath, string $targetPath): bool
@@ -147,23 +197,68 @@ class ImageUpload
 
     private static function convertWithCli(string $sourcePath, string $targetPath): bool
     {
-        $commands = [
-            ['heif-convert', '-q', '88', $sourcePath, $targetPath],
-            ['magick', $sourcePath, '-auto-orient', '-resize', '2048x2048>', '-quality', '88', $targetPath],
-            ['convert', $sourcePath, '-auto-orient', '-resize', '2048x2048>', '-quality', '88', $targetPath],
-        ];
+        // 1. heif-convert (paket Ubuntu/Debian: libheif-examples)
+        if ($heifConvert = self::findBinary('heif-convert')) {
+            $process = new Process([$heifConvert, '-q', '88', $sourcePath, $targetPath]);
+            $process->setTimeout(45);
+            $process->run();
 
-        foreach ($commands as $cmd) {
-            try {
-                $process = new Process($cmd);
-                $process->setTimeout(30);
-                $process->run();
+            if ($process->isSuccessful()) {
+                // heif-convert kadang memecah foto iPhone multi-frame jadi target-1.jpg, target-2.jpg.
+                if (! is_file($targetPath)) {
+                    $firstFrame = preg_replace('/\.jpg$/i', '-1.jpg', $targetPath);
+                    if ($firstFrame && is_file($firstFrame) && filesize($firstFrame) > 0) {
+                        @rename($firstFrame, $targetPath);
+                    }
+                    foreach (glob(preg_replace('/\.jpg$/i', '-*.jpg', $targetPath)) ?: [] as $extra) {
+                        @unlink($extra);
+                    }
+                }
 
-                if ($process->isSuccessful() && is_file($targetPath) && filesize($targetPath) > 0) {
+                if (is_file($targetPath) && filesize($targetPath) > 0) {
                     return true;
                 }
-            } catch (\Throwable) {
+            }
+        }
+
+        // 2. ImageMagick (magick / convert)
+        foreach (['magick', 'convert'] as $binName) {
+            $bin = self::findBinary($binName);
+            if (! $bin) {
                 continue;
+            }
+
+            $process = new Process([
+                $bin,
+                'heic:' . $sourcePath,
+                '-auto-orient',
+                '-resize', '2048x2048>',
+                '-quality', '88',
+                $targetPath,
+            ]);
+            $process->setTimeout(45);
+            $process->run();
+
+            if ($process->isSuccessful() && is_file($targetPath) && filesize($targetPath) > 0) {
+                return true;
+            }
+        }
+
+        // 3. ffmpeg fallback
+        if ($ffmpeg = self::findBinary('ffmpeg')) {
+            $process = new Process([
+                $ffmpeg,
+                '-y',
+                '-i', $sourcePath,
+                '-frames:v', '1',
+                '-q:v', '3',
+                $targetPath,
+            ]);
+            $process->setTimeout(45);
+            $process->run();
+
+            if ($process->isSuccessful() && is_file($targetPath) && filesize($targetPath) > 0) {
+                return true;
             }
         }
 
