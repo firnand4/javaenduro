@@ -173,7 +173,7 @@
                     <div class="photo-sort-card js-photo-card {{ $loop->first ? 'is-primary' : '' }}"
                          draggable="true"
                          data-photo-id="{{ $photo->id }}"
-                         data-convert-url="{{ route('admin.routes.photos.convert', [$route, $photo]) }}"
+                         data-convert-url="{{ \Illuminate\Support\Facades\Route::has('admin.routes.photos.convert') ? route('admin.routes.photos.convert', [$route, $photo]) : '' }}"
                          data-is-heic="{{ preg_match('/\.(heic|heif)$/i', (string) $photo->image_path) ? '1' : '0' }}">
                         <div class="photo-sort-thumb">
                             <span class="photo-role-badge js-photo-badge">
@@ -679,7 +679,7 @@
                 function tryRepairCard(card, img) {
                     var photoId = card.dataset.photoId;
                     var convertUrl = card.dataset.convertUrl;
-                    if (!photoId || !convertUrl || repairing[photoId]) return;
+                    if (!photoId || repairing[photoId]) return;
                     repairing[photoId] = true;
 
                     var origSrc = img.getAttribute('src');
@@ -707,9 +707,11 @@
                             });
                         })
                         .then(function (jpgBlob) {
-                            // Tampilkan langsung hasil konversi sambil menyimpan permanen ke server.
+                            // Tampilkan langsung hasil konversi sambil menyimpan permanen ke server (jika route tersedia).
                             var previewUrl = URL.createObjectURL(jpgBlob);
                             img.src = previewUrl;
+
+                            if (!convertUrl) return;
 
                             var fd = new FormData();
                             fd.append('image', new File([jpgBlob], 'converted-' + photoId + '.jpg', { type: 'image/jpeg' }));
