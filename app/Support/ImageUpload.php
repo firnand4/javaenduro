@@ -5,6 +5,7 @@ namespace App\Support;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\Process\Process;
 
 class ImageUpload
@@ -18,6 +19,12 @@ class ImageUpload
         'image/heif',
         'image/heic-sequence',
         'image/heif-sequence',
+    ];
+
+    public const HEIC_BRANDS = [
+        'heic', 'heix', 'hevc', 'hevx',
+        'heim', 'heis', 'hevm', 'hevs',
+        'mif1', 'msf1',
     ];
 
     /**
@@ -52,8 +59,9 @@ class ImageUpload
     /**
      * Simpan gambar ke disk public. Jika formatnya HEIC/HEIF, otomatis dikonversi
      * ke JPEG supaya bisa tampil normal di semua browser (Chrome, Firefox, Edge, Safari).
+     * Jika konversi gagal, lempar error validasi agar tidak menyimpan file HEIC yang pecah di browser.
      */
-    public static function store(UploadedFile $file, string $directory): string
+    public static function store(UploadedFile $file, string $directory, string $errorField = 'photos'): string
     {
         if (! self::isHeic($file)) {
             return $file->store($directory, 'public');
@@ -64,8 +72,9 @@ class ImageUpload
             return $converted;
         }
 
-        // Fallback terakhir jika server tidak punya konverter HEIC sama sekali.
-        return $file->store($directory, 'public');
+        throw ValidationException::withMessages([
+            $errorField => 'Foto berformat HEIC/HEIF gagal dikonversi ke JPG. Pastikan koneksi internet aktif saat mengunggah agar browser dapat mengonversinya, atau pasang libheif-examples di server.',
+        ]);
     }
 
     /**
@@ -116,17 +125,73 @@ class ImageUpload
         $ext = strtolower($file->getClientOriginalExtension());
         $mime = strtolower((string) $file->getMimeType());
 
-        return in_array($ext, self::HEIC_EXTENSIONS, true)
-            || in_array($mime, self::HEIC_MIMES, true);
+        if (in_array($ext, self::HEIC_EXTENSIONS, true)
+            || in_array($mime, self::HEIC_MIMES, true)) {
+            return true;
+        }
+
+        $realPath = $file->getRealPath();
+
+        return $realPath !== false && self::isHeicPath($realPath);
+    }
+
+    /**
+     * Cek magic bytes ISOBMFF (ftyp + brand heic/heif/mif1) agar file HEIC yang
+     * diganti ekstensinya menjadi .jpg atau terdeteksi application/octet-stream tetap dikenali.
+     */
+    public static function isHeicPath(string $path): bool
+    {
+        if (! is_file($path) || ! is_readable($path)) {
+            return false;
+        }
+
+        $handle = @fopen($path, 'rb');
+        if (! $handle) {
+            return false;
+        }
+
+        $header = fread($handle, 32);
+        fclose($handle);
+
+        if (! is_string($header) || strlen($header) < 12) {
+            return false;
+        }
+
+        if (substr($header, 4, 4) !== 'ftyp') {
+            return false;
+        }
+
+        $majorBrand = strtolower(substr($header, 8, 4));
+        if (in_array($majorBrand, self::HEIC_BRANDS, true)) {
+            return true;
+        }
+
+        // Cek compatible brands pada sisa header ftyp (offset 16, 20, 24, 28).
+        for ($offset = 16; $offset + 4 <= strlen($header); $offset += 4) {
+            $brand = strtolower(substr($header, $offset, 4));
+            if (in_array($brand, self::HEIC_BRANDS, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function hasServerConverter(): bool
     {
-        if (is_executable('/usr/bin/sips') || class_exists(\Imagick::class)) {
+        if (class_exists(\Imagick::class)) {
             return true;
         }
 
-        foreach (['heif-convert', 'magick', 'convert', 'ffmpeg'] as $bin) {
+        if (! self::canRunProcess()) {
+            return false;
+        }
+
+        if (is_executable('/usr/bin/sips')) {
+            return true;
+        }
+
+        foreach (['heif-dec', 'heif-convert', 'magick', 'convert', 'ffmpeg'] as $bin) {
             if (self::findBinary($bin) !== null) {
                 return true;
             }
@@ -135,25 +200,44 @@ class ImageUpload
         return false;
     }
 
+    private static function canRunProcess(): bool
+    {
+        if (! function_exists('proc_open')) {
+            return false;
+        }
+
+        $disabled = array_map('trim', explode(',', (string) ini_get('disable_functions')));
+
+        return ! in_array('proc_open', $disabled, true);
+    }
+
     private static function findBinary(string $name): ?string
     {
+        if (! self::canRunProcess()) {
+            return null;
+        }
+
         foreach (["/usr/bin/{$name}", "/usr/local/bin/{$name}", "/opt/homebrew/bin/{$name}"] as $path) {
-            if (is_executable($path)) {
+            if (@is_executable($path)) {
                 return $path;
             }
         }
 
-        $process = new Process(['which', $name]);
-        $process->setTimeout(5);
-        $process->run();
-        $found = trim($process->getOutput());
+        try {
+            $process = new Process(['which', $name]);
+            $process->setTimeout(5);
+            $process->run();
+            $found = trim($process->getOutput());
 
-        return ($process->isSuccessful() && $found !== '' && is_executable($found)) ? $found : null;
+            return ($process->isSuccessful() && $found !== '' && @is_executable($found)) ? $found : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private static function convertWithSips(string $sourcePath, string $targetPath): bool
     {
-        if (! is_executable('/usr/bin/sips')) {
+        if (! self::canRunProcess() || ! @is_executable('/usr/bin/sips')) {
             return false;
         }
 
@@ -177,34 +261,49 @@ class ImageUpload
             return false;
         }
 
-        try {
-            $imagick = new \Imagick($sourcePath);
-            $imagick->autoOrient();
-            $imagick->setImageFormat('jpeg');
-            $imagick->setImageCompressionQuality(88);
-            if ($imagick->getImageWidth() > 2048 || $imagick->getImageHeight() > 2048) {
-                $imagick->thumbnailImage(2048, 2048, true);
-            }
-            $imagick->writeImage($targetPath);
-            $imagick->clear();
-            $imagick->destroy();
+        foreach ([$sourcePath . '[0]', 'heic:' . $sourcePath . '[0]', $sourcePath] as $candidate) {
+            try {
+                $imagick = new \Imagick($candidate);
+                $imagick->autoOrient();
+                $imagick->setImageFormat('jpeg');
+                $imagick->setImageCompressionQuality(88);
+                if ($imagick->getImageWidth() > 2048 || $imagick->getImageHeight() > 2048) {
+                    $imagick->thumbnailImage(2048, 2048, true);
+                }
+                $imagick->writeImage($targetPath);
+                $imagick->clear();
+                $imagick->destroy();
 
-            return is_file($targetPath) && filesize($targetPath) > 0;
-        } catch (\Throwable) {
-            return false;
+                if (is_file($targetPath) && filesize($targetPath) > 0) {
+                    return true;
+                }
+            } catch (\Throwable) {
+                continue;
+            }
         }
+
+        return false;
     }
 
     private static function convertWithCli(string $sourcePath, string $targetPath): bool
     {
-        // 1. heif-convert (paket Ubuntu/Debian: libheif-examples)
-        if ($heifConvert = self::findBinary('heif-convert')) {
+        if (! self::canRunProcess()) {
+            return false;
+        }
+
+        // 1. heif-dec / heif-convert (paket Ubuntu/Debian: libheif-examples)
+        foreach (['heif-dec', 'heif-convert'] as $heifBin) {
+            $heifConvert = self::findBinary($heifBin);
+            if (! $heifConvert) {
+                continue;
+            }
+
             $process = new Process([$heifConvert, '-q', '88', $sourcePath, $targetPath]);
             $process->setTimeout(45);
             $process->run();
 
             if ($process->isSuccessful()) {
-                // heif-convert kadang memecah foto iPhone multi-frame jadi target-1.jpg, target-2.jpg.
+                // heif-convert/heif-dec kadang memecah foto iPhone multi-frame jadi target-1.jpg, target-2.jpg.
                 if (! is_file($targetPath)) {
                     $firstFrame = preg_replace('/\.jpg$/i', '-1.jpg', $targetPath);
                     if ($firstFrame && is_file($firstFrame) && filesize($firstFrame) > 0) {

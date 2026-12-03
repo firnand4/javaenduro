@@ -28,6 +28,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::resource('routes', TrailRouteController::class)->except(['show']);
         Route::post('/routes/{route}/photos', [TrailRoutePhotoController::class, 'store'])->name('routes.photos.store');
         Route::patch('/routes/{route}/photos/reorder', [TrailRoutePhotoController::class, 'reorder'])->name('routes.photos.reorder');
+        Route::post('/routes/{route}/photos/{photo}/convert', [TrailRoutePhotoController::class, 'convert'])->name('routes.photos.convert');
         Route::delete('/routes/{route}/photos/{photo}', [TrailRoutePhotoController::class, 'destroy'])->name('routes.photos.destroy');
         Route::resource('schedule', ScheduleEventController::class)->except(['show']);
 

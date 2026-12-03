@@ -105,7 +105,7 @@ class TrailRouteController extends Controller
             if ($route?->map_image_path) {
                 Storage::disk('public')->delete($route->map_image_path);
             }
-            $data['map_image_path'] = ImageUpload::store($request->file('map_image'), 'routes/maps');
+            $data['map_image_path'] = ImageUpload::store($request->file('map_image'), 'routes/maps', 'map_image');
         } elseif ($request->boolean('remove_map_image') && $route?->map_image_path) {
             Storage::disk('public')->delete($route->map_image_path);
             $data['map_image_path'] = null;

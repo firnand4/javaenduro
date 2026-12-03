@@ -12,7 +12,9 @@
 
     <form method="POST"
           action="{{ $route->exists ? route('admin.routes.update', $route) : route('admin.routes.store') }}"
-          class="admin-form js-heic-upload-form" enctype="multipart/form-data">
+          class="admin-form js-heic-upload-form"
+          data-server-heic-converter="{{ \App\Support\ImageUpload::hasServerConverter() ? '1' : '0' }}"
+          enctype="multipart/form-data">
         @csrf
         @if ($route->exists) @method('PUT') @endif
 
@@ -67,6 +69,7 @@
             @endif
             <input type="file" id="map_image" name="map_image" accept="image/*,.heic,.heif">
             <span class="hint">JPG/PNG/WebP/HEIC, maks 12MB. Format HEIC otomatis dikonversi ke JPG. Tampil di halaman detail rute.</span>
+            <span class="field-error js-heic-error" style="display:none;"></span>
             @error('map_image') <span class="field-error">{{ $message }}</span> @enderror
         </div>
 
@@ -134,12 +137,18 @@
             </div>
         </div>
 
-        <form method="POST" action="{{ route('admin.routes.photos.store', $route) }}" class="admin-form js-heic-upload-form" enctype="multipart/form-data" style="margin-bottom:1.5rem;">
+        <form method="POST"
+              action="{{ route('admin.routes.photos.store', $route) }}"
+              class="admin-form js-heic-upload-form"
+              data-server-heic-converter="{{ \App\Support\ImageUpload::hasServerConverter() ? '1' : '0' }}"
+              enctype="multipart/form-data"
+              style="margin-bottom:1.5rem;">
             @csrf
             <div class="admin-field">
                 <label for="photos">Tambah Foto</label>
                 <input type="file" id="photos" name="photos[]" accept="image/*,.heic,.heif" multiple required>
                 <span class="hint">Bisa pilih beberapa foto sekaligus. Mendukung JPG, PNG, WebP, dan HEIC/HEIF (iPhone — otomatis dikonversi ke JPG sebelum diunggah), maks 12MB per foto.</span>
+                <span class="field-error js-heic-error" style="display:none;"></span>
                 @error('photos') <span class="field-error">{{ $message }}</span> @enderror
                 @error('photos.*') <span class="field-error">{{ $message }}</span> @enderror
             </div>
@@ -163,12 +172,14 @@
                 @foreach ($route->photos as $photo)
                     <div class="photo-sort-card js-photo-card {{ $loop->first ? 'is-primary' : '' }}"
                          draggable="true"
-                         data-photo-id="{{ $photo->id }}">
+                         data-photo-id="{{ $photo->id }}"
+                         data-convert-url="{{ route('admin.routes.photos.convert', [$route, $photo]) }}"
+                         data-is-heic="{{ preg_match('/\.(heic|heif)$/i', (string) $photo->image_path) ? '1' : '0' }}">
                         <div class="photo-sort-thumb">
                             <span class="photo-role-badge js-photo-badge">
                                 {{ $loop->first ? '★ Foto Utama' : 'Secondary #' . $loop->iteration }}
                             </span>
-                            <img src="{{ $photo->image_url }}" alt="Foto rute {{ $route->name }}" loading="lazy">
+                            <img src="{{ $photo->image_url }}" alt="Foto rute {{ $route->name }}" class="js-route-photo-img">
                             <form method="POST" action="{{ route('admin.routes.photos.destroy', [$route, $photo]) }}" onsubmit="return confirm('Hapus foto ini?');" class="photo-delete-form">
                                 @csrf
                                 @method('DELETE')
@@ -329,88 +340,429 @@
 
     <script>
         (function () {
-            // Konversi otomatis file .heic/.heif ke .jpg langsung di browser sebelum dikirim ke server,
-            // supaya upload HEIC selalu berhasil di VPS Linux meski belum terpasang libheif/ImageMagick.
-            var forms = document.querySelectorAll('.js-heic-upload-form');
-            if (!forms.length || typeof DataTransfer === 'undefined') return;
+            // Konversi otomatis file .heic/.heif (termasuk iOS 17/18/19) ke .jpg langsung di browser
+            // menggunakan heic-to (libheif terbaru) dengan fallback heic2any, serta perbaikan otomatis
+            // untuk foto HEIC lama yang terlanjur tersimpan dan tampil pecah di galeri.
+            var HEIC_BRANDS = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1'];
+            var scriptPromises = {};
 
-            var heicLibPromise = null;
-            function loadHeic2Any() {
-                if (window.heic2any) return Promise.resolve(window.heic2any);
-                if (heicLibPromise) return heicLibPromise;
-                heicLibPromise = new Promise(function (resolve, reject) {
+            function loadScript(url) {
+                if (scriptPromises[url]) return scriptPromises[url];
+                scriptPromises[url] = new Promise(function (resolve, reject) {
                     var s = document.createElement('script');
-                    s.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
-                    s.onload = function () {
-                        if (window.heic2any) resolve(window.heic2any);
-                        else reject(new Error('heic2any unavailable'));
+                    s.src = url;
+                    s.async = true;
+                    s.onload = function () { resolve(); };
+                    s.onerror = function () {
+                        delete scriptPromises[url];
+                        reject(new Error('Gagal memuat ' + url));
                     };
-                    s.onerror = reject;
                     document.head.appendChild(s);
                 });
-                return heicLibPromise;
+                return scriptPromises[url];
             }
 
-            function isHeicFile(file) {
-                return /\.(heic|heif)$/i.test(file.name || '') || /heic|heif/i.test(file.type || '');
+            function getHeicToApi() {
+                var g = window.HeicTo || window.heicTo;
+                if (!g) return null;
+                if (typeof g === 'function') return { heicTo: g };
+                if (typeof g.heicTo === 'function') return g;
+                if (g.default && typeof g.default.heicTo === 'function') return g.default;
+                return null;
             }
 
-            forms.forEach(function (form) {
-                form.addEventListener('submit', function (e) {
-                    if (form.dataset.heicConverted === '1') return;
+            function loadHeicTo() {
+                var existing = getHeicToApi();
+                if (existing) return Promise.resolve(existing);
 
-                    var fileInputs = Array.prototype.slice.call(form.querySelectorAll('input[type="file"]'));
-                    var hasHeic = fileInputs.some(function (input) {
-                        return Array.prototype.slice.call(input.files || []).some(isHeicFile);
+                return loadScript('https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js')
+                    .catch(function () {
+                        return loadScript('https://unpkg.com/heic-to@1.6.7/dist/iife/heic-to.js');
+                    })
+                    .then(function () {
+                        var api = getHeicToApi();
+                        if (!api) throw new Error('heic-to tidak tersedia');
+                        return api;
                     });
+            }
 
-                    if (!hasHeic) return;
+            function loadHeic2Any() {
+                if (window.heic2any) return Promise.resolve(window.heic2any);
+                return loadScript('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js')
+                    .then(function () {
+                        if (!window.heic2any) throw new Error('heic2any tidak tersedia');
+                        return window.heic2any;
+                    });
+            }
 
-                    e.preventDefault();
-                    var submitBtn = form.querySelector('button[type="submit"]');
-                    var origLabel = submitBtn ? submitBtn.textContent : '';
-                    if (submitBtn) {
-                        submitBtn.disabled = true;
-                        submitBtn.textContent = 'Mengonversi HEIC ke JPG...';
+            function readBlobHeader(blob) {
+                var slice = blob.slice(0, 32);
+                if (typeof slice.arrayBuffer === 'function') {
+                    return slice.arrayBuffer();
+                }
+                return new Promise(function (resolve, reject) {
+                    var reader = new FileReader();
+                    reader.onload = function () { resolve(reader.result); };
+                    reader.onerror = reject;
+                    reader.readAsArrayBuffer(slice);
+                });
+            }
+
+            function inspectHeader(buffer) {
+                var bytes = new Uint8Array(buffer || 0);
+                var result = { isHeic: false, isStandardImage: false };
+                if (bytes.length < 12) return result;
+
+                // JPEG (FF D8 FF), PNG (89 50 4E 47), GIF (47 49 46), WebP (RIFF....WEBP)
+                if ((bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF)
+                    || (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47)
+                    || (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46)) {
+                    result.isStandardImage = true;
+                    return result;
+                }
+
+                var ascii = function (start, len) {
+                    var out = '';
+                    for (var i = start; i < start + len && i < bytes.length; i++) {
+                        out += String.fromCharCode(bytes[i]);
                     }
+                    return out;
+                };
 
-                    loadHeic2Any()
-                        .then(function (heic2any) {
-                            return Promise.all(fileInputs.map(function (input) {
-                                var files = Array.prototype.slice.call(input.files || []);
-                                if (!files.some(isHeicFile)) return Promise.resolve();
+                if (ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') {
+                    result.isStandardImage = true;
+                    return result;
+                }
 
-                                return Promise.all(files.map(function (file) {
-                                    if (!isHeicFile(file)) return Promise.resolve(file);
-                                    return heic2any({ blob: file, toType: 'image/jpeg', quality: 0.88 })
-                                        .then(function (result) {
-                                            var blob = Array.isArray(result) ? result[0] : result;
-                                            var jpgName = (file.name || 'photo.heic').replace(/\.(heic|heif)$/i, '.jpg');
-                                            return new File([blob], jpgName, { type: 'image/jpeg', lastModified: Date.now() });
+                if (ascii(4, 4) === 'ftyp') {
+                    var major = ascii(8, 4).toLowerCase();
+                    if (HEIC_BRANDS.indexOf(major) !== -1) {
+                        result.isHeic = true;
+                        return result;
+                    }
+                    for (var offset = 16; offset + 4 <= bytes.length; offset += 4) {
+                        if (HEIC_BRANDS.indexOf(ascii(offset, 4).toLowerCase()) !== -1) {
+                            result.isHeic = true;
+                            return result;
+                        }
+                    }
+                }
+
+                return result;
+            }
+
+            function detectHeic(fileOrBlob) {
+                var nameIsHeic = /\.(heic|heif)$/i.test(fileOrBlob.name || '');
+                var typeIsHeic = /heic|heif/i.test(fileOrBlob.type || '');
+
+                return readBlobHeader(fileOrBlob)
+                    .then(function (buf) {
+                        var info = inspectHeader(buf);
+                        if (info.isHeic) return { needsConvert: true, alreadyStandard: false };
+                        if (info.isStandardImage) return { needsConvert: false, alreadyStandard: nameIsHeic || typeIsHeic };
+                        return { needsConvert: nameIsHeic || typeIsHeic, alreadyStandard: false };
+                    })
+                    .catch(function () {
+                        return { needsConvert: nameIsHeic || typeIsHeic, alreadyStandard: false };
+                    });
+            }
+
+            function optimizeJpegBlob(blob) {
+                // Kecilkan otomatis jika resolusi > 2048px agar upload cepat & aman dari batas server.
+                return new Promise(function (resolve) {
+                    var url = URL.createObjectURL(blob);
+                    var img = new Image();
+                    img.onload = function () {
+                        URL.revokeObjectURL(url);
+                        var maxDim = 2048;
+                        if (img.naturalWidth <= maxDim && img.naturalHeight <= maxDim && blob.size <= 6 * 1024 * 1024) {
+                            resolve(blob);
+                            return;
+                        }
+                        var scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+                        var canvas = document.createElement('canvas');
+                        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+                        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+                        var ctx = canvas.getContext('2d');
+                        if (!ctx) {
+                            resolve(blob);
+                            return;
+                        }
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        canvas.toBlob(function (out) {
+                            resolve(out || blob);
+                        }, 'image/jpeg', 0.86);
+                    };
+                    img.onerror = function () {
+                        URL.revokeObjectURL(url);
+                        resolve(blob);
+                    };
+                    img.src = url;
+                });
+            }
+
+            function convertHeicBlobToJpeg(blob) {
+                return loadHeicTo()
+                    .then(function (api) {
+                        return api.heicTo({
+                            blob: blob,
+                            type: 'image/jpeg',
+                            quality: 0.88
+                        });
+                    })
+                    .catch(function () {
+                        return loadHeic2Any().then(function (heic2any) {
+                            return heic2any({
+                                blob: blob,
+                                toType: 'image/jpeg',
+                                quality: 0.88
+                            }).then(function (res) {
+                                return Array.isArray(res) ? res[0] : res;
+                            });
+                        });
+                    })
+                    .then(function (jpegBlob) {
+                        if (!jpegBlob || jpegBlob.size === 0) {
+                            throw new Error('Hasil konversi kosong');
+                        }
+                        return optimizeJpegBlob(jpegBlob);
+                    });
+            }
+
+            function toJpgFilename(originalName) {
+                var base = (originalName || 'photo').replace(/\.[^.]+$/, '');
+                return (base || 'photo') + '.jpg';
+            }
+
+            // 1. Konversi otomatis pada form upload foto & peta jalur.
+            var forms = document.querySelectorAll('.js-heic-upload-form');
+            if (forms.length && typeof DataTransfer !== 'undefined') {
+                forms.forEach(function (form) {
+                    form.addEventListener('submit', function (e) {
+                        if (form.dataset.heicChecked === '1') return;
+
+                        var fileInputs = Array.prototype.slice.call(form.querySelectorAll('input[type="file"]'))
+                            .filter(function (input) {
+                                var accept = (input.getAttribute('accept') || '').toLowerCase();
+                                return input.files && input.files.length > 0 && (!accept || accept.indexOf('image') !== -1 || accept.indexOf('heic') !== -1);
+                            });
+
+                        if (!fileInputs.length) return;
+
+                        e.preventDefault();
+                        var submitBtn = form.querySelector('button[type="submit"]');
+                        var errorBox = form.querySelector('.js-heic-error');
+                        var origLabel = submitBtn ? submitBtn.textContent : '';
+                        if (errorBox) {
+                            errorBox.style.display = 'none';
+                            errorBox.textContent = '';
+                        }
+
+                        var serverHasConverter = form.dataset.serverHeicConverter === '1';
+
+                        Promise.all(fileInputs.map(function (input) {
+                            var files = Array.prototype.slice.call(input.files || []);
+                            return Promise.all(files.map(function (file) {
+                                return detectHeic(file).then(function (det) {
+                                    return { file: file, det: det };
+                                });
+                            })).then(function (entries) {
+                                return { input: input, entries: entries };
+                            });
+                        })).then(function (groups) {
+                            var totalToConvert = 0;
+                            var anyChanged = false;
+                            groups.forEach(function (g) {
+                                g.entries.forEach(function (entry) {
+                                    if (entry.det.needsConvert) totalToConvert++;
+                                    if (entry.det.needsConvert || entry.det.alreadyStandard) anyChanged = true;
+                                });
+                            });
+
+                            if (!anyChanged) {
+                                form.dataset.heicChecked = '1';
+                                form.submit();
+                                return;
+                            }
+
+                            if (submitBtn) {
+                                submitBtn.disabled = true;
+                                submitBtn.textContent = totalToConvert > 0
+                                    ? 'Mengonversi HEIC ke JPG (0/' + totalToConvert + ')...'
+                                    : 'Menyiapkan foto...';
+                            }
+
+                            var doneCount = 0;
+                            var chain = Promise.resolve();
+
+                            groups.forEach(function (g) {
+                                var convertedFiles = [];
+                                g.entries.forEach(function (entry) {
+                                    chain = chain.then(function () {
+                                        if (entry.det.alreadyStandard) {
+                                            convertedFiles.push(new File([entry.file], toJpgFilename(entry.file.name), {
+                                                type: 'image/jpeg',
+                                                lastModified: Date.now()
+                                            }));
+                                            return;
+                                        }
+                                        if (!entry.det.needsConvert) {
+                                            convertedFiles.push(entry.file);
+                                            return;
+                                        }
+                                        return convertHeicBlobToJpeg(entry.file).then(function (jpgBlob) {
+                                            doneCount++;
+                                            if (submitBtn) {
+                                                submitBtn.textContent = 'Mengonversi HEIC ke JPG (' + doneCount + '/' + totalToConvert + ')...';
+                                            }
+                                            convertedFiles.push(new File([jpgBlob], toJpgFilename(entry.file.name), {
+                                                type: 'image/jpeg',
+                                                lastModified: Date.now()
+                                            }));
                                         });
-                                })).then(function (convertedFiles) {
+                                    });
+                                });
+
+                                chain = chain.then(function () {
                                     var dt = new DataTransfer();
                                     convertedFiles.forEach(function (f) { dt.items.add(f); });
-                                    input.files = dt.files;
+                                    g.input.files = dt.files;
                                 });
-                            }));
-                        })
-                        .then(function () {
-                            form.dataset.heicConverted = '1';
-                            if (submitBtn) submitBtn.textContent = 'Mengunggah...';
-                            form.submit();
-                        })
-                        .catch(function () {
-                            // Jika browser offline / gagal konversi klien, tetap kirim agar ditangani konverter server.
-                            form.dataset.heicConverted = '1';
+                            });
+
+                            return chain.then(function () {
+                                form.dataset.heicChecked = '1';
+                                if (submitBtn) submitBtn.textContent = 'Mengunggah...';
+                                form.submit();
+                            });
+                        }).catch(function (err) {
+                            if (serverHasConverter) {
+                                form.dataset.heicChecked = '1';
+                                if (submitBtn) submitBtn.textContent = 'Mengunggah...';
+                                form.submit();
+                                return;
+                            }
+
                             if (submitBtn) {
                                 submitBtn.disabled = false;
                                 submitBtn.textContent = origLabel;
                             }
-                            form.submit();
+                            var msg = 'Gagal mengonversi foto HEIC di browser (' + (err && err.message ? err.message : 'format tidak didukung') + '). Pastikan koneksi internet aktif lalu coba unggah ulang, atau ubah foto ke JPG terlebih dahulu.';
+                            if (errorBox) {
+                                errorBox.textContent = msg;
+                                errorBox.style.display = 'block';
+                            } else {
+                                alert(msg);
+                            }
                         });
+                    });
                 });
-            });
+            }
+
+            // 2. Perbaikan otomatis foto HEIC lama yang sudah terlanjur tersimpan & tampil pecah di galeri admin.
+            var grid = document.getElementById('route-photo-grid');
+            if (grid) {
+                var csrfToken = grid.dataset.csrf;
+                var statusEl = document.getElementById('photo-sort-status');
+                var repairing = {};
+
+                function showCardFallbackNotice(card, text) {
+                    var thumb = card.querySelector('.photo-sort-thumb');
+                    if (!thumb || thumb.querySelector('.js-photo-broken-note')) return;
+                    var note = document.createElement('div');
+                    note.className = 'js-photo-broken-note';
+                    note.style.cssText = 'position:absolute;inset:0;z-index:1;pointer-events:none;display:flex;align-items:center;justify-content:center;padding:2.2rem 1rem 1rem;text-align:center;font-size:0.78rem;line-height:1.35;color:var(--ink-soft);background:var(--surface-2);';
+                    note.textContent = text;
+                    thumb.appendChild(note);
+                }
+
+                function tryRepairCard(card, img) {
+                    var photoId = card.dataset.photoId;
+                    var convertUrl = card.dataset.convertUrl;
+                    if (!photoId || !convertUrl || repairing[photoId]) return;
+                    repairing[photoId] = true;
+
+                    var origSrc = img.getAttribute('src');
+                    if (!origSrc) return;
+
+                    fetch(origSrc, { credentials: 'same-origin' })
+                        .then(function (res) {
+                            if (!res.ok) {
+                                var err = new Error('HTTP ' + res.status);
+                                err.status = res.status;
+                                throw err;
+                            }
+                            return res.blob();
+                        })
+                        .then(function (blob) {
+                            return detectHeic(blob).then(function (det) {
+                                if (!det.needsConvert && card.dataset.isHeic !== '1') {
+                                    throw new Error('NOT_HEIC');
+                                }
+                                if (statusEl) {
+                                    statusEl.textContent = 'Mengonversi foto HEIC lama ke JPG...';
+                                    statusEl.className = 'photo-sort-status is-saving';
+                                }
+                                return convertHeicBlobToJpeg(blob);
+                            });
+                        })
+                        .then(function (jpgBlob) {
+                            // Tampilkan langsung hasil konversi sambil menyimpan permanen ke server.
+                            var previewUrl = URL.createObjectURL(jpgBlob);
+                            img.src = previewUrl;
+
+                            var fd = new FormData();
+                            fd.append('image', new File([jpgBlob], 'converted-' + photoId + '.jpg', { type: 'image/jpeg' }));
+
+                            return fetch(convertUrl, {
+                                method: 'POST',
+                                headers: {
+                                    'X-CSRF-TOKEN': csrfToken,
+                                    'Accept': 'application/json'
+                                },
+                                body: fd
+                            }).then(function (res) {
+                                if (!res.ok) throw new Error('HTTP ' + res.status);
+                                return res.json();
+                            }).then(function (data) {
+                                if (data && data.image_url) {
+                                    var finalUrl = data.image_url;
+                                    var preload = new Image();
+                                    preload.onload = function () {
+                                        img.src = finalUrl;
+                                        URL.revokeObjectURL(previewUrl);
+                                    };
+                                    preload.src = finalUrl;
+                                }
+                                card.dataset.isHeic = '0';
+                                if (statusEl) {
+                                    statusEl.textContent = 'Foto HEIC lama dikonversi ke JPG ✓';
+                                    statusEl.className = 'photo-sort-status is-saved';
+                                }
+                            });
+                        })
+                        .catch(function (err) {
+                            if (err && err.status === 404) {
+                                showCardFallbackNotice(card, 'File gambar tidak ditemukan di server — hapus & unggah ulang.');
+                            } else if (err && err.message !== 'NOT_HEIC') {
+                                showCardFallbackNotice(card, 'Foto HEIC gagal dikonversi — hapus & unggah ulang versi JPG.');
+                            }
+                        });
+                }
+
+                grid.querySelectorAll('.js-photo-card').forEach(function (card) {
+                    var img = card.querySelector('.js-route-photo-img');
+                    if (!img) return;
+
+                    img.addEventListener('error', function () {
+                        tryRepairCard(card, img);
+                    });
+
+                    if (card.dataset.isHeic === '1' || (img.complete && img.naturalWidth === 0)) {
+                        tryRepairCard(card, img);
+                    }
+                });
+            }
         })();
     </script>
 @endsection

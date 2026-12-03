@@ -22,17 +22,22 @@ Artisan::command('images:convert-heic', function () {
     $failed = 0;
     $disk = Storage::disk('public');
 
-    $photos = TrailRoutePhoto::where('image_path', 'like', '%.heic')
-        ->orWhere('image_path', 'like', '%.heif')
-        ->get();
+    $photos = TrailRoutePhoto::all();
 
     foreach ($photos as $photo) {
         $oldPath = $photo->image_path;
         $absOld = $disk->path($oldPath);
 
+        $isHeicByExt = (bool) preg_match('/\.(heic|heif)$/i', $oldPath);
         if (! is_file($absOld)) {
-            $this->warn("File tidak ditemukan untuk foto #{$photo->id}: {$oldPath}");
-            $failed++;
+            if ($isHeicByExt) {
+                $this->warn("File tidak ditemukan untuk foto #{$photo->id}: {$oldPath}");
+                $failed++;
+            }
+            continue;
+        }
+
+        if (! $isHeicByExt && ! ImageUpload::isHeicPath($absOld)) {
             continue;
         }
 
@@ -48,14 +53,16 @@ Artisan::command('images:convert-heic', function () {
         }
     }
 
-    $routes = TrailRoute::where('map_image_path', 'like', '%.heic')
-        ->orWhere('map_image_path', 'like', '%.heif')
-        ->get();
+    $routes = TrailRoute::whereNotNull('map_image_path')->get();
 
     foreach ($routes as $route) {
         $oldPath = $route->map_image_path;
         $absOld = $disk->path($oldPath);
         if (! is_file($absOld)) {
+            continue;
+        }
+
+        if (! preg_match('/\.(heic|heif)$/i', $oldPath) && ! ImageUpload::isHeicPath($absOld)) {
             continue;
         }
 

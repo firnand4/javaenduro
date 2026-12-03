@@ -27,7 +27,7 @@ class TrailRoutePhotoController extends Controller
             $nextOrder++;
             TrailRoutePhoto::create([
                 'trail_route_id' => $route->id,
-                'image_path' => ImageUpload::store($file, 'routes/gallery'),
+                'image_path' => ImageUpload::store($file, 'routes/gallery', 'photos'),
                 'sort_order' => $nextOrder,
             ]);
         }
@@ -62,6 +62,37 @@ class TrailRoutePhotoController extends Controller
         return response()->json([
             'ok' => true,
             'order' => $orderedIds,
+        ]);
+    }
+
+    /**
+     * Ganti foto HEIC lama yang pecah di browser dengan hasil konversi JPG dari sisi klien.
+     */
+    public function convert(Request $request, TrailRoute $route, TrailRoutePhoto $photo): JsonResponse
+    {
+        abort_unless($photo->trail_route_id === $route->id, 404);
+
+        $request->validate([
+            'image' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:12288'],
+        ]);
+
+        $file = $request->file('image');
+        if (ImageUpload::isHeic($file)) {
+            return response()->json(['ok' => false, 'message' => 'File hasil konversi masih berformat HEIC.'], 422);
+        }
+
+        $oldPath = $photo->image_path;
+        $newPath = $file->store('routes/gallery', 'public');
+
+        $photo->update(['image_path' => $newPath]);
+
+        if ($oldPath && $oldPath !== $newPath) {
+            Storage::disk('public')->delete($oldPath);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'image_url' => $photo->fresh()->image_url,
         ]);
     }
 
