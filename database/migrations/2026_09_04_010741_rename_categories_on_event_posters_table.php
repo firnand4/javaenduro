@@ -15,7 +15,9 @@ return new class extends Migration
     {
         Schema::create('event_posters_new', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')
+                ->constrained(indexName: 'event_posters_cat_user_id_foreign')
+                ->cascadeOnDelete();
             $table->string('image_path');
             $table->enum('category', ['Trabas Baksos Adventure', 'Race Adventure'])->default('Race Adventure');
             $table->string('city');
@@ -46,7 +48,9 @@ return new class extends Migration
     {
         Schema::create('event_posters_old', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')
+                ->constrained(indexName: 'event_posters_cat_old_user_id_foreign')
+                ->cascadeOnDelete();
             $table->string('image_path');
             $table->enum('category', ['Baksos Adventure', 'Event Trabas'])->default('Event Trabas');
             $table->string('city');

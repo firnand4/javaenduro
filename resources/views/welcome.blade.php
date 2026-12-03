@@ -319,8 +319,8 @@
 
             <div class="poster-toolbar">
                 <div class="filter-pills" role="group" aria-label="Filter Kategori Poster">
-                    <button type="button" class="filter-pill is-active js-poster-filter" data-filter="all">
-                        <span data-i18n="common.all">Semua</span> ({{ $eventPosters->count() }})
+                    <button type="button" class="filter-pill is-active js-poster-filter" data-filter="upcoming">
+                        <span data-i18n="poster.filterUpcoming">Upcoming</span> ({{ $upcomingEventPosters->count() }})
                     </button>
                     @foreach (\App\Models\EventPoster::CATEGORIES as $category)
                         @php $catCount = $eventPostersByCategory->get($category, collect())->count(); @endphp
@@ -331,6 +331,9 @@
                             {{ $category }} ({{ $catCount }})
                         </button>
                     @endforeach
+                    <button type="button" class="filter-pill js-poster-filter" id="poster-archived" data-filter="archived">
+                        <span data-i18n="poster.filterArchived">Poster Archived</span> ({{ $archivedEventPosters->count() }})
+                    </button>
                 </div>
 
                 <div class="poster-search">
@@ -349,16 +352,18 @@
                 </div>
             @else
                 <div class="poster-grid" id="poster-grid">
-                    @foreach ($eventPosters as $poster)
+                    @foreach ($displayEventPosters as $poster)
                         <button type="button"
                                 class="poster-card js-poster-trigger js-poster-item"
+                                data-status="{{ $poster->is_upcoming ? 'upcoming' : 'archived' }}"
                                 data-category="{{ $poster->category }}"
                                 data-search="{{ strtolower($poster->display_title . ' ' . $poster->location_label . ' ' . $poster->category . ' ' . $poster->date_label) }}"
                                 data-image="{{ $poster->image_url }}"
                                 data-title="{{ $poster->display_title }}"
                                 data-date="{{ $poster->date_label }}"
                                 data-loc="{{ $poster->location_label }}"
-                                aria-label="Lihat poster {{ $poster->display_title }} di {{ $poster->location_label }}, {{ $poster->date_label }}">
+                                aria-label="Lihat poster {{ $poster->display_title }} di {{ $poster->location_label }}, {{ $poster->date_label }}"
+                                @if (! $poster->is_upcoming) hidden @endif>
                             <div class="poster-thumb">
                                 <img src="{{ $poster->image_url }}" alt="Poster {{ $poster->display_title }}" loading="lazy">
                                 <div class="poster-thumb-badges">
@@ -383,9 +388,9 @@
                     @endforeach
                 </div>
 
-                <div class="empty-state" id="poster-no-results" hidden style="margin-top:1rem;">
+                <div class="empty-state" id="poster-no-results" @if ($upcomingEventPosters->isNotEmpty()) hidden @endif style="margin-top:1rem;">
                     <h3 data-i18n="poster.notFoundTitle">Poster tidak ditemukan</h3>
-                    <p data-i18n="poster.notFoundDesc">Coba ganti kata kunci pencarian atau pilih kategori "Semua" untuk melihat seluruh poster event.</p>
+                    <p data-i18n="poster.notFoundDesc">Belum ada poster yang cocok pada filter ini. Coba ganti kata kunci pencarian atau pilih filter "Upcoming" / "Poster Archived".</p>
                 </div>
             @endif
 
@@ -759,16 +764,21 @@
         var searchInput = document.getElementById('poster-search-input');
         var items = document.querySelectorAll('.js-poster-item');
         var noResults = document.getElementById('poster-no-results');
-        var activeFilter = 'all';
+        var activeFilter = 'upcoming';
 
         function applyPosterFilters() {
             var query = searchInput ? searchInput.value.trim().toLowerCase() : '';
             var visibleCount = 0;
 
             items.forEach(function (item) {
-                var matchCat = activeFilter === 'all' || item.dataset.category === activeFilter;
+                var isArchived = item.dataset.status === 'archived';
+                var matchFilter = activeFilter === 'upcoming'
+                    ? !isArchived
+                    : activeFilter === 'archived'
+                        ? isArchived
+                        : (!isArchived && item.dataset.category === activeFilter);
                 var matchQuery = !query || (item.dataset.search || '').indexOf(query) !== -1;
-                var show = matchCat && matchQuery;
+                var show = matchFilter && matchQuery;
                 item.hidden = !show;
                 if (show) visibleCount++;
             });
@@ -797,6 +807,8 @@
         if (searchInput) {
             searchInput.addEventListener('input', applyPosterFilters);
         }
+
+        applyPosterFilters();
     })();
 
     (function () {
@@ -1374,12 +1386,14 @@
             'poster.eyebrow': 'Trail Event Posters',
             'poster.title': 'Nationwide Trail Event Posters',
             'poster.desc': 'Click any poster to zoom in for full details. Submitted by organizers & contributors and verified by admin before publishing.',
+            'poster.filterUpcoming': 'Upcoming',
+            'poster.filterArchived': 'Archived Posters',
             'poster.searchPlaceholder': 'Search event name, city, province...',
             'poster.emptyTitle': 'No event posters published yet',
             'poster.emptyDesc': 'Be the first organizer or contributor to share a trail event poster here.',
             'poster.uploadNow': 'Upload Poster Now',
             'poster.notFoundTitle': 'No posters found',
-            'poster.notFoundDesc': 'Try a different keyword or select "All" to view every trail event poster.',
+            'poster.notFoundDesc': 'No matching posters in this filter. Try a different keyword or select "Upcoming" / "Archived Posters".',
             'poster.bannerTitle': 'Hosting a Trail Ride, Charity Ride, or Race Adventure?',
             'poster.bannerDesc': 'Share your community event poster on JavaEnduro for free so trail riders across Indonesia can easily find it.',
             'poster.bannerCta': 'Register & Upload Poster',
